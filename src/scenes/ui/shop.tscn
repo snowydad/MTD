@@ -1,38 +1,44 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://ciwo5emdfh5j5"]
 
-[ext_resource type="Script" path="res://src/scripts/ui/shop.gd" id="1"]
-[ext_resource type="PackedScene" path="res://src/scenes/ui/ui_frame.tscn" id="2"]
+[ext_resource type="Script" uid="uid://ojsmv0yxnomj" path="res://src/scripts/ui/shop.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cnubl4ap0uju0" path="res://src/scenes/ui/ui_frame.tscn" id="2"]
 
-[node name="Shop" type="Control"]
+[node name="Shop" type="Control" unique_id=36637888]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("1")
 
-[node name="Bg" type="ColorRect" parent="."]
+[node name="Bg" type="ColorRect" parent="." unique_id=1940854681]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 color = Color(0.08, 0.09, 0.12, 1)
 
-[node name="UIFrame" parent="." instance=ExtResource("2")]
+[node name="UIFrame" parent="." unique_id=512761705 instance=ExtResource("2")]
 
-[node name="Safe" type="MarginContainer" parent="."]
+[node name="Safe" type="MarginContainer" parent="." unique_id=800198881]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 theme_override_constants/margin_left = 32
 theme_override_constants/margin_top = 140
 theme_override_constants/margin_right = 32
 theme_override_constants/margin_bottom = 32
 
-[node name="Scroll" type="ScrollContainer" parent="Safe"]
+[node name="Scroll" type="ScrollContainer" parent="Safe" unique_id=761361578]
 layout_mode = 2
 
-[node name="List" type="VBoxContainer" parent="Safe/Scroll"]
+[node name="List" type="VBoxContainer" parent="Safe/Scroll" unique_id=1638796562]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 12

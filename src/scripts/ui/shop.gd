@@ -17,7 +17,7 @@ func _ready() -> void:
 	for pack in PACKS:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(0, 80)
-		b.add_theme_font_size_override("font_size", 30)
+		b.add_theme_font_size_override("font_size", 42)
 		b.text = "%s  (cheat)" % pack["title"]
 		var amount: int = int(pack["gold"])
 		b.pressed.connect(func():

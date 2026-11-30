@@ -51,10 +51,10 @@ preview_time = 0.0
 
 [node name="EnemyGoblinDagger" type="Sprite2D" parent="." unique_id=1035457079]
 position = Vector2(-60, 0)
-scale = Vector2(0.55, 0.55)
+scale = Vector2(0.66, 0.66)
 texture = ExtResource("4_w4qt1")
 
 [node name="EnemyGoblinDagger2" type="Sprite2D" parent="." unique_id=855859761]
 position = Vector2(60, 1)
-scale = Vector2(0.55, 0.55)
+scale = Vector2(0.66, 0.66)
 texture = ExtResource("4_w4qt1")
