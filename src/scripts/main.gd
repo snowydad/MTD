@@ -892,7 +892,8 @@ func _on_spawn_pressed(unit_type: Unit.UnitType) -> void:
 	if units.size() >= max_units:
 		print("Стена заполнена")
 		return
-	charge = 0.0
+	## Списываем только стоимость юнита; остаток charge остаётся на всех барах.
+	charge = maxf(0.0, charge - float(cost))
 	_register_purchase(unit_type)
 	_update_buttons()
 	_spawn_unit(unit_type)

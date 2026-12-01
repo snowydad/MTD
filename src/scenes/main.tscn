@@ -16,8 +16,26 @@
 [ext_resource type="Texture2D" uid="uid://diirkbwkx63lk" path="res://assets/sprites/ui/btn_archer_n.png" id="14_btn_an"]
 [ext_resource type="Shader" uid="uid://c5m2om3uglg5v" path="res://src/scenes/b&w.gdshader" id="15_50ugh"]
 [ext_resource type="Texture2D" uid="uid://brkelsuo15bqi" path="res://assets/sprites/ui/btn_archer_icon.png" id="15_ccybt"]
+[ext_resource type="Texture2D" uid="uid://v1u4emvln2s1" path="res://assets/sprites/ui/btn_mage_n.png" id="16_btn_mn"]
+[ext_resource type="Texture2D" uid="uid://b2fq4to8too32" path="res://assets/sprites/ui/btn_mage_icon.png" id="17_btn_mi"]
+[ext_resource type="Texture2D" uid="uid://c2hx6d2nurb86" path="res://assets/sprites/ui/btn_glow.png" id="17_qsm7c"]
+[ext_resource type="Texture2D" uid="uid://dmp0l25783c61" path="res://assets/sprites/ui/btn_mortar_n.png" id="18_btn_mon"]
+[ext_resource type="Texture2D" uid="uid://de5rv2ekxal0b" path="res://assets/sprites/ui/btn_mortar_icon.png" id="19_btn_moi"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_50ugh"]
+resource_local_to_scene = true
+shader = ExtResource("15_50ugh")
+shader_parameter/grayscale = 1.0
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_n75dp"]
+blend_mode = 1
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_mage"]
+resource_local_to_scene = true
+shader = ExtResource("15_50ugh")
+shader_parameter/grayscale = 1.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_mortar"]
 resource_local_to_scene = true
 shader = ExtResource("15_50ugh")
 shader_parameter/grayscale = 1.0
@@ -173,9 +191,10 @@ nine_patch_stretch = true
 texture_under = ExtResource("13_50ugh")
 texture_progress = ExtResource("14_btn_an")
 
-[node name="BtnArcherIcon" type="Sprite2D" parent="UI/HUD/BottomBar/BtnArcher" unique_id=1535945658]
+[node name="Icon" type="Sprite2D" parent="UI/HUD/BottomBar/BtnArcher" unique_id=1535945658]
 material = SubResource("ShaderMaterial_50ugh")
 position = Vector2(115, 114)
+scale = Vector2(0.9, 0.9)
 texture = ExtResource("15_ccybt")
 
 [node name="CostLabel" type="Label" parent="UI/HUD/BottomBar/BtnArcher" unique_id=468679852]
@@ -196,25 +215,122 @@ text = "0"
 horizontal_alignment = 2
 vertical_alignment = 1
 
+[node name="BtnGlowArcher" type="Sprite2D" parent="UI/HUD/BottomBar/BtnArcher" unique_id=494132530]
+modulate = Color(1, 0.6392157, 0, 1)
+material = SubResource("CanvasItemMaterial_n75dp")
+position = Vector2(114.79999, 113.79999)
+scale = Vector2(1.2789475, 1.2789475)
+texture = ExtResource("17_qsm7c")
+
 [node name="BtnMage" type="Button" parent="UI/HUD/BottomBar" unique_id=19755093]
-custom_minimum_size = Vector2(300, 220)
+custom_minimum_size = Vector2(228, 228)
 layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+theme_override_fonts/font = ExtResource("11_24j03")
+theme_override_font_sizes/font_size = 62
+script = ExtResource("12_charge")
+
+[node name="Bar" type="TextureProgressBar" parent="UI/HUD/BottomBar/BtnMage" unique_id=1220260540]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+max_value = 10.0
+step = 0.01
+fill_mode = 3
+nine_patch_stretch = true
+texture_under = ExtResource("13_50ugh")
+texture_progress = ExtResource("16_btn_mn")
+
+[node name="Icon" type="Sprite2D" parent="UI/HUD/BottomBar/BtnMage" unique_id=490547913]
+material = SubResource("ShaderMaterial_mage")
+position = Vector2(115, 114)
+scale = Vector2(0.9, 0.9)
+texture = ExtResource("17_btn_mi")
+
+[node name="CostLabel" type="Label" parent="UI/HUD/BottomBar/BtnMage" unique_id=1165132028]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 131.0
+offset_right = -25.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.55, 0.55, 0.55, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 10
 theme_override_fonts/font = ExtResource("11_24j03")
-theme_override_font_sizes/font_size = 62
-text = "Маг
-16"
+theme_override_font_sizes/font_size = 72
+text = "0"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="BtnGlowMage" type="Sprite2D" parent="UI/HUD/BottomBar/BtnMage" unique_id=1715252683]
+modulate = Color(0.96862745, 0, 1, 1)
+material = SubResource("CanvasItemMaterial_n75dp")
+position = Vector2(113.79996, 113.80005)
+scale = Vector2(1.2789475, 1.2789475)
+texture = ExtResource("17_qsm7c")
 
 [node name="BtnCannon" type="Button" parent="UI/HUD/BottomBar" unique_id=461433621]
-custom_minimum_size = Vector2(300, 220)
+custom_minimum_size = Vector2(228, 228)
 layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+theme_override_fonts/font = ExtResource("11_24j03")
+theme_override_font_sizes/font_size = 62
+script = ExtResource("12_charge")
+
+[node name="Bar" type="TextureProgressBar" parent="UI/HUD/BottomBar/BtnCannon" unique_id=76034016]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+max_value = 10.0
+step = 0.01
+fill_mode = 3
+nine_patch_stretch = true
+texture_under = ExtResource("13_50ugh")
+texture_progress = ExtResource("18_btn_mon")
+
+[node name="Icon" type="Sprite2D" parent="UI/HUD/BottomBar/BtnCannon" unique_id=367163609]
+material = SubResource("ShaderMaterial_mortar")
+position = Vector2(115, 114)
+scale = Vector2(0.9, 0.9)
+texture = ExtResource("19_btn_moi")
+
+[node name="CostLabel" type="Label" parent="UI/HUD/BottomBar/BtnCannon" unique_id=1674661648]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 131.0
+offset_right = -25.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.55, 0.55, 0.55, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 10
 theme_override_fonts/font = ExtResource("11_24j03")
-theme_override_font_sizes/font_size = 62
-text = "Мортира
-20"
+theme_override_font_sizes/font_size = 72
+text = "0"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="BtnGlowMortar" type="Sprite2D" parent="UI/HUD/BottomBar/BtnCannon" unique_id=1615092009]
+modulate = Color(0.42830864, 0.5993808, 1, 1)
+material = SubResource("CanvasItemMaterial_n75dp")
+position = Vector2(113.79993, 113.80005)
+scale = Vector2(1.2789475, 1.2789475)
+texture = ExtResource("17_qsm7c")
 
 [node name="TowerHP" type="ProgressBar" parent="UI/HUD" unique_id=230888751]
 layout_mode = 1

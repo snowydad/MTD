@@ -3,10 +3,22 @@ extends Button
 
 ## Кнопка-заряд: серая подложка + цветной прогресс снизу вверх.
 ## Цифра: серая = ещё копится, белая = можно жать.
+## Иконка: ч/б шейдер пока не готов, цветная когда charge >= cost.
 
 @onready var bar: TextureProgressBar = $Bar
 @onready var cost_label: Label = $CostLabel
-@onready var btn_archer_icon: Sprite2D = $BtnArcherIcon
+## Icon или legacy BtnArcherIcon
+@onready var unit_icon: CanvasItem = _resolve_icon()
+
+
+func _resolve_icon() -> CanvasItem:
+	var n := get_node_or_null("Icon")
+	if n is CanvasItem:
+		return n as CanvasItem
+	n = get_node_or_null("BtnArcherIcon")
+	if n is CanvasItem:
+		return n as CanvasItem
+	return null
 
 
 func _ready() -> void:
@@ -19,6 +31,8 @@ func _ready() -> void:
 	add_theme_stylebox_override("focus", empty)
 	text = ""
 	clip_text = true
+	if unit_icon == null:
+		unit_icon = _resolve_icon()
 	if bar:
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bar.fill_mode = TextureProgressBar.FILL_BOTTOM_TO_TOP
@@ -36,6 +50,6 @@ func set_charge_state(filled: float, cost: int) -> void:
 		cost_label.text = str(c)
 		var col := Color(1, 1, 1, 1) if ready else Color(0.55, 0.55, 0.55, 1)
 		cost_label.add_theme_color_override("font_color", col)
-	if btn_archer_icon != null and btn_archer_icon.material is ShaderMaterial:
-		btn_archer_icon.material.set_shader_parameter("grayscale", 0.0 if ready else 1.0)
+	if unit_icon != null and unit_icon.material is ShaderMaterial:
+		(unit_icon.material as ShaderMaterial).set_shader_parameter("grayscale", 0.0 if ready else 1.0)
 	disabled = not ready
