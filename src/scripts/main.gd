@@ -856,12 +856,17 @@ func _refresh_unit_button(btn: Button, title: String, unit_type: Unit.UnitType) 
 		return
 	btn.visible = true
 	var cost := _cost_for(unit_type)
-	var filled := int(charge)
+	var filled := charge
+	## Новая кнопка-прогресс (лучник): серый/цветной fill + цифра.
+	if btn.has_method("set_charge_state"):
+		btn.set_charge_state(filled, cost)
+		return
+	## Старые текстовые кнопки (маг/мортира пока).
 	if filled >= cost:
 		btn.text = "%s\n%d" % [title, cost]
 		btn.disabled = false
 	else:
-		btn.text = "%s\n%d/%d" % [title, filled, cost]
+		btn.text = "%s\n%d/%d" % [title, int(filled), cost]
 		btn.disabled = true
 
 

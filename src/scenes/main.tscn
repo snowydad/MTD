@@ -11,6 +11,16 @@
 [ext_resource type="PackedScene" uid="uid://cmscuvrq2lmfw" path="res://src/scenes/enemies/goblin_swift.tscn" id="5_swift"]
 [ext_resource type="PackedScene" uid="uid://corc001" path="res://src/scenes/enemies/orc.tscn" id="6_orc"]
 [ext_resource type="FontFile" uid="uid://d37f6b1jbtogj" path="res://assets/fonts/vz-farm.ttf" id="11_24j03"]
+[ext_resource type="Script" uid="uid://b4vl2rab17eru" path="res://src/scripts/ui/unit_charge_button.gd" id="12_charge"]
+[ext_resource type="Texture2D" uid="uid://cvmhdhevlr4rn" path="res://assets/sprites/ui/btn_archer_d.png" id="13_btn_ad"]
+[ext_resource type="Texture2D" uid="uid://diirkbwkx63lk" path="res://assets/sprites/ui/btn_archer_n.png" id="14_btn_an"]
+[ext_resource type="Shader" uid="uid://c5m2om3uglg5v" path="res://src/scenes/b&w.gdshader" id="15_50ugh"]
+[ext_resource type="Texture2D" uid="uid://brkelsuo15bqi" path="res://assets/sprites/ui/btn_archer_icon.png" id="15_ccybt"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_50ugh"]
+resource_local_to_scene = true
+shader = ExtResource("15_50ugh")
+shader_parameter/grayscale = 1.0
 
 [node name="Main" type="Node2D" unique_id=597057756]
 script = ExtResource("1_main")
@@ -90,7 +100,6 @@ horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="PerkPanel" type="HBoxContainer" parent="UI/HUD" unique_id=382892711]
-visible = false
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -134,19 +143,58 @@ anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_top = -260.0
+offset_bottom = -30.0
 grow_horizontal = 2
 grow_vertical = 0
+theme_override_constants/separation = 10
 alignment = 1
 
 [node name="BtnArcher" type="Button" parent="UI/HUD/BottomBar" unique_id=915484208]
-custom_minimum_size = Vector2(300, 220)
+custom_minimum_size = Vector2(228, 228)
 layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+theme_override_fonts/font = ExtResource("11_24j03")
+theme_override_font_sizes/font_size = 62
+script = ExtResource("12_charge")
+
+[node name="Bar" type="TextureProgressBar" parent="UI/HUD/BottomBar/BtnArcher" unique_id=899745031]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+max_value = 10.0
+step = 0.01
+fill_mode = 3
+nine_patch_stretch = true
+texture_under = ExtResource("13_btn_ad")
+texture_progress = ExtResource("14_btn_an")
+
+[node name="BtnArcherIcon" type="Sprite2D" parent="UI/HUD/BottomBar/BtnArcher" unique_id=1535945658]
+material = SubResource("ShaderMaterial_50ugh")
+position = Vector2(115, 114)
+texture = ExtResource("15_ccybt")
+
+[node name="CostLabel" type="Label" parent="UI/HUD/BottomBar/BtnArcher" unique_id=468679852]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 131.0
+offset_right = -25.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.55, 0.55, 0.55, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 10
 theme_override_fonts/font = ExtResource("11_24j03")
-theme_override_font_sizes/font_size = 62
-text = "Лучник
-12"
+theme_override_font_sizes/font_size = 72
+text = "0"
+horizontal_alignment = 2
+vertical_alignment = 1
 
 [node name="BtnMage" type="Button" parent="UI/HUD/BottomBar" unique_id=19755093]
 custom_minimum_size = Vector2(300, 220)
