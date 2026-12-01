@@ -9,6 +9,7 @@ extends Button
 @onready var cost_label: Label = $CostLabel
 ## Icon или legacy BtnArcherIcon
 @onready var unit_icon: CanvasItem = _resolve_icon()
+@onready var btn_glow: Sprite2D = $BtnGlow
 
 
 func _resolve_icon() -> CanvasItem:
@@ -52,4 +53,9 @@ func set_charge_state(filled: float, cost: int) -> void:
 		cost_label.add_theme_color_override("font_color", col)
 	if unit_icon != null and unit_icon.material is ShaderMaterial:
 		(unit_icon.material as ShaderMaterial).set_shader_parameter("grayscale", 0.0 if ready else 1.0)
+
+# Включаем свечение только когда кнопку можно нажать
+	if btn_glow != null:
+		btn_glow.visible = ready		
+		
 	disabled = not ready
