@@ -12,7 +12,7 @@
 [ext_resource type="PackedScene" uid="uid://corc001" path="res://src/scenes/enemies/orc.tscn" id="6_orc"]
 [ext_resource type="FontFile" uid="uid://d37f6b1jbtogj" path="res://assets/fonts/vz-farm.ttf" id="11_24j03"]
 [ext_resource type="Script" uid="uid://b4vl2rab17eru" path="res://src/scripts/ui/unit_charge_button.gd" id="12_charge"]
-[ext_resource type="Texture2D" uid="uid://cvmhdhevlr4rn" path="res://assets/sprites/ui/btn_archer_d.png" id="13_btn_ad"]
+[ext_resource type="Texture2D" uid="uid://dh13t368i32i5" path="res://assets/sprites/ui/btn_unit_d.png" id="13_50ugh"]
 [ext_resource type="Texture2D" uid="uid://diirkbwkx63lk" path="res://assets/sprites/ui/btn_archer_n.png" id="14_btn_an"]
 [ext_resource type="Shader" uid="uid://c5m2om3uglg5v" path="res://src/scenes/b&w.gdshader" id="15_50ugh"]
 [ext_resource type="Texture2D" uid="uid://brkelsuo15bqi" path="res://assets/sprites/ui/btn_archer_icon.png" id="15_ccybt"]
@@ -170,7 +170,7 @@ max_value = 10.0
 step = 0.01
 fill_mode = 3
 nine_patch_stretch = true
-texture_under = ExtResource("13_btn_ad")
+texture_under = ExtResource("13_50ugh")
 texture_progress = ExtResource("14_btn_an")
 
 [node name="BtnArcherIcon" type="Sprite2D" parent="UI/HUD/BottomBar/BtnArcher" unique_id=1535945658]
