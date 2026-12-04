@@ -41,21 +41,22 @@ func _ready() -> void:
 		cost_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func set_charge_state(filled: float, cost: int) -> void:
+func set_charge_state(filled: float, cost: int, bar_max: int = -1) -> void:
+	## filled — общий charge; cost — цена этого юнита.
+	## Бар и доступность: заполненность относительно cost (кнопка готова ⇔ бар полный).
+	## bar_max оставлен для совместимости вызова, на шкалу кнопки не влияет.
 	var c := maxi(cost, 1)
-	var ready := filled >= float(c)
+	var cur := int(floor(filled + 1e-6))
+	var ready := filled + 1e-6 >= float(c)
 	if bar != null:
 		bar.max_value = float(c)
 		bar.value = clampf(filled, 0.0, float(c))
 	if cost_label != null:
-		cost_label.text = str(c)
+		cost_label.text = "%d/%d" % [cur, c]
 		var col := Color(1, 1, 1, 1) if ready else Color(0.55, 0.55, 0.55, 1)
 		cost_label.add_theme_color_override("font_color", col)
 	if unit_icon != null and unit_icon.material is ShaderMaterial:
 		(unit_icon.material as ShaderMaterial).set_shader_parameter("grayscale", 0.0 if ready else 1.0)
-
-# Включаем свечение только когда кнопку можно нажать
 	if btn_glow != null:
-		btn_glow.visible = ready		
-		
+		btn_glow.visible = ready
 	disabled = not ready

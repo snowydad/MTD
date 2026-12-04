@@ -57,16 +57,30 @@ func _main() -> Node:
 	return tree.get_first_node_in_group("game_main")
 
 
+
+
 func _add_energy(delta: float) -> void:
+	print("DEV: energy cheat pressed")
+
 	var main := _main()
 	if main == null:
+		print("DEV: Main not found")
 		return
-	if not ("charge" in main):
-		return
-	main.charge = maxf(0.0, float(main.charge) + delta)
-	if main.has_method("_update_buttons"):
-		main._update_buttons()
-	print("DEV: energy ", main.charge)
+
+	print("DEV: Main found")
+
+	for t in [Unit.UnitType.ARCHER, Unit.UnitType.MAGE, Unit.UnitType.CANNON]:
+		if not main._is_unit_open(t):
+			continue
+
+		var cost: float = main._cost_for(t)
+		var old_value: float = float(main.unit_progress[t])
+		main.unit_progress[t] = clampf(old_value + delta, 0.0, cost)
+
+	main._update_buttons()
+	print("DEV: energy ", main.unit_progress)
+
+
 
 
 func _add_gold(delta: int) -> void:

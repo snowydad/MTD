@@ -50,7 +50,12 @@ var cost_step: int = 6
 @export var merge_delay: float = 1.0
 @export var merge_converge_time: float = 0.4
 
-var charge: float = 0.0
+var charge: float = 0.0 # legacy helper; основной прогресс хранится отдельно для каждого типа
+var unit_progress: Dictionary = {
+	Unit.UnitType.ARCHER: 0.0,
+	Unit.UnitType.MAGE: 0.0,
+	Unit.UnitType.CANNON: 0.0
+}
 ## Покупки по типам — своя прогрессия цены у каждого.
 var bought_archer: int = 0
 var bought_mage: int = 0
@@ -165,10 +170,12 @@ func _process(delta: float) -> void:
 	if _game_over or _paused:
 		return
 
-	# Копим до самой дорогой цены среди *открытых* юнитов
-	var cap := float(_max_open_unit_cost())
-	if cap > 0.0 and charge < cap:
-		charge = minf(charge + fill_rate * delta, cap)
+	# Каждый открытый тип юнита накапливает прогресс до собственной цены.
+	for t in [Unit.UnitType.ARCHER, Unit.UnitType.MAGE, Unit.UnitType.CANNON]:
+		if not _is_unit_open(t):
+			continue
+		var cap := float(_cost_for(t))
+		unit_progress[t] = minf(float(unit_progress[t]) + fill_rate * delta, cap)
 	_update_buttons()
 
 
@@ -222,7 +229,7 @@ func _update_hp_bar() -> void:
 	tower_hp_bar.add_theme_stylebox_override("fill", fill_style)
 
 	var bg_style := StyleBoxFlat.new()
-	bg_style.bg_color = Color(0.15, 0.15, 0.18, 0.9)
+	bg_style.bg_color = Color(0.08, 0.08, 0.08, 1.0)
 	bg_style.set_corner_radius_all(6)
 	tower_hp_bar.add_theme_stylebox_override("background", bg_style)
 
@@ -734,6 +741,8 @@ func _go_next_level() -> void:
 	_clear_units()
 	_reset_unit_prices()
 	charge = 0.0
+	for t in [Unit.UnitType.ARCHER, Unit.UnitType.MAGE, Unit.UnitType.CANNON]:
+		unit_progress[t] = 0.0
 	tower_hp = tower_max_hp
 	_update_hp_bar()
 	_update_buttons()
@@ -856,10 +865,10 @@ func _refresh_unit_button(btn: Button, title: String, unit_type: Unit.UnitType) 
 		return
 	btn.visible = true
 	var cost := _cost_for(unit_type)
-	var filled := charge
-	## Новая кнопка-прогресс (лучник): серый/цветной fill + цифра.
+	var filled := float(unit_progress[unit_type])
+	## Шкала и прогресс каждого бара соответствуют цене своего юнита.
 	if btn.has_method("set_charge_state"):
-		btn.set_charge_state(filled, cost)
+		btn.set_charge_state(filled, cost, cost)
 		return
 	## Старые текстовые кнопки (маг/мортира пока).
 	if filled >= cost:
@@ -887,13 +896,15 @@ func _on_spawn_pressed(unit_type: Unit.UnitType) -> void:
 	if not _is_unit_open(unit_type):
 		return
 	var cost := _cost_for(unit_type)
-	if charge < cost:
+	if float(unit_progress[unit_type]) < float(cost):
 		return
 	if units.size() >= max_units:
 		print("Стена заполнена")
 		return
-	## Списываем только стоимость юнита; остаток charge остаётся на всех барах.
-	charge = maxf(0.0, charge - float(cost))
+	## Цена покупки списывается со всех прогресс-баров; купленный обнуляется.
+	for t in [Unit.UnitType.ARCHER, Unit.UnitType.MAGE, Unit.UnitType.CANNON]:
+		unit_progress[t] = maxf(0.0, float(unit_progress[t]) - float(cost))
+	unit_progress[unit_type] = 0.0
 	_register_purchase(unit_type)
 	_update_buttons()
 	_spawn_unit(unit_type)
