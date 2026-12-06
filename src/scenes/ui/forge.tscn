@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://cmm3wy50ysn0v"]
 
 [ext_resource type="Script" uid="uid://cwymjjn2cxxtc" path="res://src/scripts/ui/forge.gd" id="1"]
-[ext_resource type="PackedScene" path="res://src/scenes/ui/ui_frame.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://cnubl4ap0uju0" path="res://src/scenes/ui/ui_frame.tscn" id="2"]
 
 [node name="Forge" type="Control" unique_id=502981791]
 layout_mode = 3
