@@ -28,7 +28,7 @@ const MORTAR_SCENE := preload("res://src/scenes/units/mortar.tscn")
 var units: Array[Unit] = []
 
 @export_group("Formation")
-@export var wall_y: float = 2020.0
+@export var wall_y: float = 1960.0
 ## Игровое поле по X для мобов (кламп зигзага / отскока / спавна).
 @export var field_x_min: float = 35.0
 @export var field_x_max: float = 1090.0
@@ -109,6 +109,8 @@ func _ready() -> void:
 	# Main ALWAYS — UI/input; World PAUSABLE — стоп мобов/юнитов/снарядов
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("game_main")
+	# Логическая и визуальная линия стены берутся из одного значения Inspector.
+	wall.position.y = wall_y
 	print("MTD Prototype started")
 	print("Viewport size: ", get_viewport().get_visible_rect().size)
 
