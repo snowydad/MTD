@@ -110,7 +110,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("game_main")
 	# Логическая и визуальная линия стены берутся из одного значения Inspector.
-	wall.position.y = wall_y
+	#wall.position.y = wall_y
 	print("MTD Prototype started")
 	print("Viewport size: ", get_viewport().get_visible_rect().size)
 
