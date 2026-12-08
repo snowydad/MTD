@@ -2,6 +2,9 @@
 
 [ext_resource type="Script" uid="uid://d4cdc431nisgn" path="res://src/scripts/ui/meta_map.gd" id="1"]
 [ext_resource type="FontFile" uid="uid://d37f6b1jbtogj" path="res://assets/fonts/vz-farm.ttf" id="2_fd0ox"]
+[ext_resource type="PackedScene" uid="uid://btqbi22ghm831" path="res://src/scenes/ui/gem.tscn" id="3_ohsqx"]
+[ext_resource type="Texture2D" uid="uid://0rghh7fhagkj" path="res://assets/sprites/ui/gem.png" id="3_wewo4"]
+[ext_resource type="Texture2D" uid="uid://c2005wymip86o" path="res://assets/sprites/ui/gold.png" id="4_ohsqx"]
 
 [node name="MetaMap" type="Control" unique_id=885375027]
 layout_mode = 3
@@ -23,16 +26,19 @@ color = Color(0.15377918, 0.17199081, 0.22052225, 1)
 
 [node name="Safe" type="MarginContainer" parent="." unique_id=1729791175]
 custom_maximum_size = Vector2(-1, 2222)
+propagate_maximum_size = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_top = 107.0
+offset_bottom = -107.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 32
+theme_override_constants/margin_left = 48
 theme_override_constants/margin_top = 48
-theme_override_constants/margin_right = 32
-theme_override_constants/margin_bottom = 32
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 48
 
 [node name="VBox" type="VBoxContainer" parent="Safe" unique_id=1849780327]
 layout_mode = 2
@@ -59,7 +65,7 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("2_fd0ox")
 theme_override_font_sizes/font_size = 72
-text = "0"
+text = "123"
 horizontal_alignment = 2
 
 [node name="LevelsScroll" type="ScrollContainer" parent="Safe/VBox" unique_id=1829236393]
@@ -117,3 +123,20 @@ size_flags_horizontal = 3
 theme_override_fonts/font = ExtResource("2_fd0ox")
 theme_override_font_sizes/font_size = 42
 text = "Options"
+
+[node name="Gem" type="Sprite2D" parent="." unique_id=1242457527]
+visible = false
+position = Vector2(631, 767)
+rotation = 0.2617994
+scale = Vector2(0.55, 0.55)
+texture = ExtResource("3_wewo4")
+
+[node name="Gold" type="Sprite2D" parent="." unique_id=331812698]
+visible = false
+position = Vector2(703, 772)
+rotation = 0.2617994
+scale = Vector2(0.55, 0.55)
+texture = ExtResource("4_ohsqx")
+
+[node name="Gem2" parent="." unique_id=789257292 instance=ExtResource("3_ohsqx")]
+position = Vector2(848, 212)

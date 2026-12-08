@@ -1,0 +1,20 @@
+[gd_scene format=3 uid="uid://btqbi22ghm831"]
+
+[ext_resource type="Texture2D" uid="uid://0rghh7fhagkj" path="res://assets/sprites/ui/gem.png" id="1_0f5rp"]
+[ext_resource type="FontFile" uid="uid://d37f6b1jbtogj" path="res://assets/fonts/vz-farm.ttf" id="2_cm10h"]
+
+[node name="Gem" type="Node2D" unique_id=789257292]
+
+[node name="Gem" type="Sprite2D" parent="." unique_id=2019944369]
+scale = Vector2(0.55, 0.55)
+texture = ExtResource("1_0f5rp")
+
+[node name="Label" type="Label" parent="." unique_id=975180012]
+offset_left = 37.0
+offset_top = -35.0
+offset_right = 202.0
+offset_bottom = 109.0
+theme_override_constants/outline_size = 20
+theme_override_fonts/font = ExtResource("2_cm10h")
+theme_override_font_sizes/font_size = 72
+text = "123"
