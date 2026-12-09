@@ -56,8 +56,10 @@ emission_curve = SubResource("CurveTexture_n75dp")
 
 [node name="GPUParticles2D" type="GPUParticles2D" parent="." unique_id=1528533126]
 position = Vector2(1, -2)
+emitting = false
 amount = 32
 texture = ExtResource("1_fn04p")
 lifetime = 0.8
+one_shot = true
 explosiveness = 1.0
 process_material = SubResource("ParticleProcessMaterial_j07er")
