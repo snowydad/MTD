@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://d31gfmsau44s5" path="res://src/scripts/projectiles/bomb.gd" id="1"]
 [ext_resource type="Texture2D" uid="uid://c0l1h3movn680" path="res://assets/sprites/projectiles/bomb.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://cj1dla4hcb6i4" path="res://assets/sprites/fx/bomb_crater.png" id="2_nhshu"]
 [ext_resource type="Texture2D" uid="uid://b73cx7iyo4gaa" path="res://assets/sprites/fx/spark.png" id="3_kvxsf"]
 
 [sub_resource type="Gradient" id="Gradient_nhshu"]
@@ -59,6 +60,10 @@ hue_variation_max = 0.049999975
 z_index = 25
 script = ExtResource("1")
 arc_height = 340.0
+
+[node name="BombCrater" type="Sprite2D" parent="." unique_id=1885727740]
+position = Vector2(0, 8)
+texture = ExtResource("2_nhshu")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=354802152]
 texture = ExtResource("2")

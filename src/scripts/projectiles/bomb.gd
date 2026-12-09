@@ -4,6 +4,7 @@ extends Node2D
 
 const Z_PROJECTILE := 25
 const Z_DECOR := 10
+const EXPLOSION_SCENE := preload("res://src/scenes/projectiles/bomb_explosion.tscn")
 
 @export var max_speed: float = 480.0
 @export var min_flight_time: float = 0.4
@@ -156,6 +157,7 @@ func _try_hit() -> bool:
 
 func _explode(primary: Enemy) -> void:
 	var origin := global_position
+	_spawn_explosion(origin)
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var e := node as Enemy
 		if e == null or not e._alive:
@@ -164,6 +166,25 @@ func _explode(primary: Enemy) -> void:
 			e.take_damage(dhp, mhp, amp, _last_dir)
 			if e.has_method("apply_slow"):
 				e.apply_slow(float(level))
+
+
+func _spawn_explosion(at: Vector2) -> void:
+	var fx: Node2D = EXPLOSION_SCENE.instantiate()
+	var parent := get_tree().current_scene
+	if parent == null:
+		parent = get_parent()
+	if parent == null:
+		return
+	parent.add_child(fx)
+	fx.global_position = at
+	fx.z_index = Z_DECOR
+	var particles := fx.get_node_or_null("GPUParticles2D") as GPUParticles2D
+	if particles != null:
+		particles.emitting = true
+		particles.finished.connect(fx.queue_free)
+	else:
+		# fallback если сцена без частиц
+		fx.queue_free.call_deferred()
 
 
 func _stick() -> void:
