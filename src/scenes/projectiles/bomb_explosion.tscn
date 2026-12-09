@@ -53,6 +53,7 @@ alpha_curve = SubResource("CurveTexture_jiq1a")
 emission_curve = SubResource("CurveTexture_n75dp")
 
 [node name="BombExplosion" type="Node2D" unique_id=1879065649]
+z_index = 25
 
 [node name="GPUParticles2D" type="GPUParticles2D" parent="." unique_id=1528533126]
 position = Vector2(1, -2)

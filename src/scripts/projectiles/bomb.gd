@@ -14,6 +14,8 @@ const EXPLOSION_SCENE := preload("res://src/scenes/projectiles/bomb_explosion.ts
 @export var lead_factor: float = 0.3
 @export var hit_radius: float = 36.0
 @export var stuck_lifetime: float = 2.5
+## Сколько секунд воронка плавно гаснет после взрыва.
+@export var crater_fade_time: float = 2.5
 ## Вращение в полёте (рад/сек). Эмиттер шлейфа — child, крутится вместе с бомбой.
 @export var spin_speed: float = 10.0
 
@@ -32,11 +34,10 @@ var _elapsed: float = 0.0
 var _prev: Vector2 = Vector2.ZERO
 var _last_dir: Vector2 = Vector2(0, -1)
 var _flying: bool = true
-var _stuck: bool = false
-var _stuck_t: float = 0.0
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var trail: GPUParticles2D = get_node_or_null("GPUParticles2D") as GPUParticles2D
+@onready var crater: Sprite2D = get_node_or_null("BombCrater") as Sprite2D
 
 
 func launch(from_global: Vector2, target: Enemy, p_dhp: float = 0.0, p_mhp: float = 0.0, p_amp: float = 0.0, acc: float = 1.0, lvl: int = 1, splash: float = 90.0) -> void:
@@ -51,11 +52,13 @@ func launch(from_global: Vector2, target: Enemy, p_dhp: float = 0.0, p_mhp: floa
 	splash_radius = splash
 	_target = target
 	_flying = true
-	_stuck = false
 	_elapsed = 0.0
 	rotation = 0.0
 	z_index = Z_PROJECTILE
 	_apply_level_look()
+	if crater != null:
+		crater.visible = false
+		crater.modulate.a = 1.0
 	if trail != null:
 		trail.emitting = true
 		# local_coords: false - not to drug particles
@@ -110,13 +113,6 @@ func _point(u: float) -> Vector2:
 
 
 func _process(delta: float) -> void:
-	if _stuck:
-		_stuck_t -= delta
-		if sprite and _stuck_t < 0.8:
-			sprite.modulate.a = clampf(_stuck_t / 0.8, 0.0, 1.0)
-		if _stuck_t <= 0.0:
-			queue_free()
-		return
 	if not _flying:
 		return
 
@@ -134,25 +130,31 @@ func _process(delta: float) -> void:
 	if _try_hit():
 		return
 	if u >= 1.0:
-		_explode(null)
-		_stick()
+		_detonate(null)
 
 
 func _try_hit() -> bool:
 	if is_instance_valid(_target) and _target._alive:
 		if global_position.distance_to(_target.global_position) <= hit_radius:
-			_explode(_target)
-			_detach_trail()
-			queue_free()
+			_detonate(_target)
 			return true
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var e := node as Enemy
 		if e and e._alive and global_position.distance_to(e.global_position) <= hit_radius:
-			_explode(e)
-			_detach_trail()
-			queue_free()
+			_detonate(e)
 			return true
 	return false
+
+
+## Взрыв: FX + урон + воронка, бомба сразу исчезает.
+func _detonate(primary: Enemy) -> void:
+	if not _flying:
+		return
+	_flying = false
+	_explode(primary)
+	_detach_trail()
+	_leave_crater()
+	queue_free()
 
 
 func _explode(primary: Enemy) -> void:
@@ -187,16 +189,31 @@ func _spawn_explosion(at: Vector2) -> void:
 		fx.queue_free.call_deferred()
 
 
-func _stick() -> void:
-	_flying = false
-	_stuck = true
-	_stuck_t = stuck_lifetime
-	z_index = Z_DECOR
-	if sprite:
-		sprite.scale *= 0.85
-	if trail != null:
-		trail.emitting = false
-		
+## Переносит BombCrater в сцену, показывает и плавно гасит по альфе.
+func _leave_crater() -> void:
+	if crater == null:
+		return
+	var parent := get_tree().current_scene
+	if parent == null:
+		parent = get_parent()
+	if parent == null:
+		return
+	var world_pos := crater.global_position
+	# Сброс поворота родителя, чтобы воронка лежала ровно на поле.
+	var world_rot := 0.0
+	remove_child(crater)
+	parent.add_child(crater)
+	crater.global_position = world_pos
+	crater.rotation = world_rot
+	crater.z_index = 0#Z_DECOR
+	crater.visible = true
+	crater.modulate.a = 1.0
+	var fade := maxf(crater_fade_time, 0.05)
+	var tw := crater.create_tween()
+	tw.tween_property(crater, "modulate:a", 0.0, fade)
+	tw.finished.connect(crater.queue_free)
+
+
 func _detach_trail() -> void:
 	if trail == null:
 		return
