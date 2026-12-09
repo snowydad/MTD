@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" uid="uid://corc001" path="res://src/scenes/enemies/orc.tscn" id="6_orc"]
 [ext_resource type="FontFile" uid="uid://d37f6b1jbtogj" path="res://assets/fonts/vz-farm.ttf" id="11_24j03"]
 [ext_resource type="Script" uid="uid://b4vl2rab17eru" path="res://src/scripts/ui/unit_charge_button.gd" id="12_charge"]
+[ext_resource type="PackedScene" uid="uid://br7o5f0ggk314" path="res://src/scenes/projectiles/bomb_explosion.tscn" id="12_n75dp"]
 [ext_resource type="Texture2D" uid="uid://dh13t368i32i5" path="res://assets/sprites/ui/btn_unit_d.png" id="13_50ugh"]
 [ext_resource type="Texture2D" uid="uid://diirkbwkx63lk" path="res://assets/sprites/ui/btn_archer_n.png" id="14_btn_an"]
 [ext_resource type="Shader" uid="uid://c5m2om3uglg5v" path="res://src/scenes/b&w.gdshader" id="15_50ugh"]
@@ -88,6 +89,9 @@ y_sort_enabled = true
 position = Vector2(107.00001, 2548)
 scale = Vector2(1.6491228, 1)
 texture = ExtResource("14_btn_an")
+
+[node name="BombExplosion" parent="World" unique_id=1879065649 instance=ExtResource("12_n75dp")]
+position = Vector2(450, 1615)
 
 [node name="UI" type="CanvasLayer" parent="." unique_id=2098515454]
 layer = 10
