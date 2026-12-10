@@ -60,7 +60,7 @@ hue_variation_max = 0.049999975
 z_index = 25
 script = ExtResource("1")
 arc_height = 340.0
-crater_fade_time = 4.0
+crater_fade_time = 3.0
 
 [node name="BombCrater" type="Sprite2D" parent="." unique_id=1885727740]
 z_index = -25

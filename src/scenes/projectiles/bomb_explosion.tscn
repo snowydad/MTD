@@ -10,27 +10,46 @@ point_count = 3
 curve = SubResource("Curve_27avt")
 
 [sub_resource type="Gradient" id="Gradient_xv8rl"]
-offsets = PackedFloat32Array(0, 0.29807693)
-colors = PackedColorArray(0.41981313, 0.41981313, 0.4198131, 1, 1, 1, 1, 1)
+offsets = PackedFloat32Array(0.08173077, 0.13942307)
+colors = PackedColorArray(0.99437624, 0.33428684, 0, 1, 1, 1, 1, 1)
 
 [sub_resource type="GradientTexture1D" id="GradientTexture1D_o1mi3"]
 gradient = SubResource("Gradient_xv8rl")
 
 [sub_resource type="CurveTexture" id="CurveTexture_oslxa"]
 
+[sub_resource type="Curve" id="Curve_km5tr"]
+_limits = [-400.0, 400.0, 0.0, 1.0]
+_data = [Vector2(0, -247.19098), 0.0, 647.191, 0, 1, Vector2(1, 400), 647.191, 0.0, 1, 0]
+point_count = 2
+
+[sub_resource type="CurveXYZTexture" id="CurveXYZTexture_fn04p"]
+curve_y = SubResource("Curve_km5tr")
+
 [sub_resource type="Curve" id="Curve_j04uq"]
-_data = [Vector2(0, 1), 0.0, -3.4705613, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+_limits = [0.0, 2.0, 0.0, 1.0]
+_data = [Vector2(0, 1.4606743), 0.0, -4.5573025, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
 point_count = 2
 
 [sub_resource type="CurveTexture" id="CurveTexture_n75dp"]
 curve = SubResource("Curve_j04uq")
 
-[sub_resource type="Curve" id="Curve_km5tr"]
-_data = [Vector2(0, 0.50561804), 0.0, 1.5610954, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+[sub_resource type="Curve" id="Curve_fn04p"]
+_limits = [0.0, 2.0, 0.0, 1.0]
+_data = [Vector2(0, 0), 0.0, 3.678049, 0, 0, Vector2(1, 1.7078652), 0.8697273, 0.0, 0, 0]
 point_count = 2
 
 [sub_resource type="CurveTexture" id="CurveTexture_dhg78"]
-curve = SubResource("Curve_km5tr")
+curve = SubResource("Curve_fn04p")
+
+[sub_resource type="Curve" id="Curve_7bbx8"]
+_limits = [0.0, 400.0, 0.0, 1.0]
+_data = [Vector2(0, 400), 0.0, 15.775293, 0, 0, Vector2(1, 0.5), -678.64026, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_gblye"]
+texture_mode = 1
+curve = SubResource("Curve_7bbx8")
 
 [sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_j07er"]
 lifetime_randomness = 0.5
@@ -39,12 +58,16 @@ angle_min = 1.0728835e-05
 angle_max = 1.0728835e-05
 spread = 180.0
 flatness = 1.0
-initial_velocity_min = 150.0
-initial_velocity_max = 200.0
+initial_velocity_min = 200.0
+initial_velocity_max = 222.06
+directional_velocity_min = 0.9999839
+directional_velocity_max = 0.9999839
+directional_velocity_curve = SubResource("CurveXYZTexture_fn04p")
+velocity_limit_curve = SubResource("CurveTexture_gblye")
 gravity = Vector3(0, -200, 0)
 linear_accel_min = 150.0
 linear_accel_max = 249.99998
-damping_max = 23.162
+damping_max = 100.00001
 damping_curve = SubResource("CurveTexture_oslxa")
 scale_min = 0.79999995
 scale_curve = SubResource("CurveTexture_dhg78")
@@ -54,13 +77,15 @@ emission_curve = SubResource("CurveTexture_n75dp")
 
 [node name="BombExplosion" type="Node2D" unique_id=1879065649]
 z_index = 25
+y_sort_enabled = true
 
 [node name="GPUParticles2D" type="GPUParticles2D" parent="." unique_id=1528533126]
 position = Vector2(1, -2)
 emitting = false
 amount = 32
 texture = ExtResource("1_fn04p")
-lifetime = 0.8
 one_shot = true
 explosiveness = 1.0
+draw_order = 0
+trail_lifetime = 1.0
 process_material = SubResource("ParticleProcessMaterial_j07er")

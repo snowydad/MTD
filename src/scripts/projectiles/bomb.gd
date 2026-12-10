@@ -179,7 +179,7 @@ func _spawn_explosion(at: Vector2) -> void:
 		return
 	parent.add_child(fx)
 	fx.global_position = at
-	fx.z_index = Z_DECOR
+	fx.z_index = 25#Z_DECOR
 	var particles := fx.get_node_or_null("GPUParticles2D") as GPUParticles2D
 	if particles != null:
 		particles.emitting = true
