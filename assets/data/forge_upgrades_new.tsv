@@ -1,0 +1,7 @@
+id	category	cost	icon
+archer_damage	archer	50	archer_damage
+archer_crit	archer	50	archer_crit
+archer_armor_break	archer	50	archer_armor_break
+archer_accuracy	archer	50	archer_accuracy
+archer_double_shot	archer	50	archer_double_shot
+archer_dot	archer	50	archer_dot

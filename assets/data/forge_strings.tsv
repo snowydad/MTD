@@ -1,0 +1,7 @@
+id	name_ru	name_en	desc_ru	desc_en
+archer_damage	Урон	Damage	Урон увеличивается на XX%	Damage increases by XX%
+archer_crit	Критический удар	Critical Hit	Вероятность критического удара повышается до XX%	Critical hit chance increases to XX%
+archer_armor_break	Бронебойность	Armor Break	Атака по броне повышается на XX%	Attack against armor increases by XX%
+archer_accuracy	Меткость	Accuracy	Меткость увеличивается на XX%	Accuracy increases by XX%
+archer_double_shot	Двойной выстрел	Double Shot	Залп по двум целям сразу	Volley at two targets at once
+archer_dot	Горящие стрелы	Burning Arrows	Периодический урон горением	Periodic burn damage
