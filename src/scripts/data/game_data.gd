@@ -6,14 +6,22 @@ extends RefCounted
 const ENEMIES_PATH := "res://assets/data/enemies.tsv"
 const ECONOMY_PATH := "res://assets/data/economy.tsv"
 const UNITS_PATH := "res://assets/data/units.json"
-const FORGE_PATH := "res://assets/data/forge_upgrades.tsv"
+## Новая кузница (buy-once):
+const FORGE_UPGRADES_PATH := "res://assets/data/forge_upgrades_new.tsv"
+const FORGE_ORDER_PATH := "res://assets/data/forge_order.tsv"
+const FORGE_STRINGS_PATH := "res://assets/data/forge_strings.tsv"
+## Юнит → уровень мета-прогресса, с которого он открыт в бою.
+const UNIT_OPEN_DEFAULTS := {"archer": 1, "mage": 2, "cannon": 3}
 
 static var _enemies: Dictionary = {}
 static var _economy: Dictionary = {}
 static var _units: Dictionary = {}
-## id → { id, unit, stat, max_rank, cost_base, cost_step, unlock_level, bonus_per_rank, label }
+## id → { id, category, cost, icon, name_ru, name_en, desc_ru, desc_en, max_rank }
 static var _forge: Dictionary = {}
+## Глобальный порядок id (из forge_order.tsv).
 static var _forge_order: Array = []
+## category → Array[id] в порядке сверху вниз.
+static var _forge_by_category: Dictionary = {}
 ## unit → open_level (meta progress)
 static var _unit_open: Dictionary = {}
 static var _loaded: bool = false
@@ -217,67 +225,124 @@ static func unit_cost_base(type: String) -> int:
 static func _load_forge() -> void:
 	_forge = {}
 	_forge_order = []
-	_unit_open = {}
-	if not FileAccess.file_exists(FORGE_PATH):
-		push_warning("GameData: нет " + FORGE_PATH)
-		return
-	var f := FileAccess.open(FORGE_PATH, FileAccess.READ)
-	if f == null:
-		return
-	f.get_line()  # header
-	while not f.eof_reached():
-		var line := f.get_line().strip_edges()
-		if line.is_empty() or line.begins_with("#"):
-			continue
-		var c := line.split("\t")
-		## id unit stat max_rank cost_base cost_step unlock_level open_level bonus label
-		## legacy without open_level: 9 cols → open_level=1, bonus at [7]
-		if c.size() < 8:
-			continue
-		var id := c[0].strip_edges()
-		var unit := c[1].strip_edges().to_lower()
-		if unit == "mortar":
-			unit = "cannon"
-		var stat := c[2].strip_edges().to_lower()
-		if stat == "distance":
-			stat = "range"
-		if stat == "speed" or stat == "as":
-			stat = "fire_rate"
-		var unlock_level := int(c[6])
-		var open_level := 1
-		var bonus := 0.10
-		var label := id
-		if c.size() >= 10:
-			open_level = int(c[7])
-			bonus = float(c[8])
-			label = c[9].strip_edges()
-		elif c.size() >= 9:
-			## old: unlock, bonus, label
-			bonus = float(c[7])
-			label = c[8].strip_edges()
-		else:
-			bonus = float(c[7]) if c.size() >= 8 else 0.10
-		var entry := {
-			"id": id,
-			"unit": unit,
-			"stat": stat,
-			"max_rank": int(c[3]),
-			"cost_base": int(c[4]),
-			"cost_step": int(c[5]),
-			"unlock_level": unlock_level,
-			"open_level": open_level,
-			"bonus_per_rank": bonus,
-			"label": label,
-		}
-		_forge[id] = entry
-		_forge_order.append(id)
-		## unit open = min open_level across rows (first wins if smaller)
-		if not _unit_open.has(unit):
-			_unit_open[unit] = open_level
-		else:
-			_unit_open[unit] = mini(int(_unit_open[unit]), open_level)
-	f.close()
-	print("GameData: forge upgrades ", _forge_order, " unit_open ", _unit_open)
+	_forge_by_category = {}
+	_unit_open = UNIT_OPEN_DEFAULTS.duplicate()
+
+	## 1) cost/icon из forge_upgrades_new.tsv
+	if FileAccess.file_exists(FORGE_UPGRADES_PATH):
+		var f := FileAccess.open(FORGE_UPGRADES_PATH, FileAccess.READ)
+		if f != null:
+			f.get_line()  # header
+			while not f.eof_reached():
+				var line := f.get_line().strip_edges()
+				if line.is_empty() or line.begins_with("#"):
+					continue
+				var c := line.split("\t")
+				if c.size() < 3:
+					continue
+				var id := c[0].strip_edges()
+				var category := c[1].strip_edges().to_lower()
+				if category == "mortar":
+					category = "cannon"
+				var cost := int(c[2])
+				var icon := id
+				if c.size() >= 4:
+					icon = c[3].strip_edges()
+				_forge[id] = {
+					"id": id,
+					"category": category,
+					"unit": category,  ## совместимость со старым кодом
+					"cost": cost,
+					"cost_base": cost,
+					"cost_step": 0,
+					"icon": icon,
+					"max_rank": 1,
+					"unlock_level": 1,
+					"name_ru": id,
+					"name_en": id,
+					"desc_ru": "",
+					"desc_en": "",
+					"label": id,
+				}
+			f.close()
+	else:
+		push_warning("GameData: нет " + FORGE_UPGRADES_PATH)
+
+	## 2) строки из forge_strings.tsv
+	if FileAccess.file_exists(FORGE_STRINGS_PATH):
+		var fs := FileAccess.open(FORGE_STRINGS_PATH, FileAccess.READ)
+		if fs != null:
+			fs.get_line()
+			while not fs.eof_reached():
+				var line := fs.get_line().strip_edges()
+				if line.is_empty() or line.begins_with("#"):
+					continue
+				var c := line.split("\t")
+				if c.size() < 2:
+					continue
+				var id := c[0].strip_edges()
+				if not _forge.has(id):
+					continue
+				var e: Dictionary = _forge[id]
+				e["name_ru"] = c[1].strip_edges() if c.size() > 1 else id
+				e["name_en"] = c[2].strip_edges() if c.size() > 2 else e["name_ru"]
+				e["desc_ru"] = c[3].strip_edges() if c.size() > 3 else ""
+				e["desc_en"] = c[4].strip_edges() if c.size() > 4 else e["desc_ru"]
+				e["label"] = e["name_en"]
+			fs.close()
+
+	## 3) порядок из forge_order.tsv (источник истины для порядка и категорий)
+	if FileAccess.file_exists(FORGE_ORDER_PATH):
+		var fo := FileAccess.open(FORGE_ORDER_PATH, FileAccess.READ)
+		if fo != null:
+			fo.get_line()
+			while not fo.eof_reached():
+				var line := fo.get_line().strip_edges()
+				if line.is_empty() or line.begins_with("#"):
+					continue
+				var c := line.split("\t")
+				if c.size() < 2:
+					continue
+				var category := c[0].strip_edges().to_lower()
+				if category == "mortar":
+					category = "cannon"
+				var id := c[1].strip_edges()
+				if not _forge.has(id):
+					## id есть в order, но нет в upgrades — создаём заглушку
+					_forge[id] = {
+						"id": id,
+						"category": category,
+						"unit": category,
+						"cost": 50,
+						"cost_base": 50,
+						"cost_step": 0,
+						"icon": id,
+						"max_rank": 1,
+						"unlock_level": 1,
+						"name_ru": id,
+						"name_en": id,
+						"desc_ru": "",
+						"desc_en": "",
+						"label": id,
+					}
+				else:
+					_forge[id]["category"] = category
+					_forge[id]["unit"] = category
+				_forge_order.append(id)
+				if not _forge_by_category.has(category):
+					_forge_by_category[category] = []
+				_forge_by_category[category].append(id)
+			fo.close()
+	else:
+		## fallback: порядок как в upgrades-файле
+		for id in _forge.keys():
+			_forge_order.append(id)
+			var cat := str(_forge[id].get("category", "archer"))
+			if not _forge_by_category.has(cat):
+				_forge_by_category[cat] = []
+			_forge_by_category[cat].append(id)
+
+	print("GameData: forge ", _forge_order, " by_cat ", _forge_by_category.keys(), " unit_open ", _unit_open)
 
 
 static func forge_upgrade_ids() -> Array:
@@ -285,44 +350,78 @@ static func forge_upgrade_ids() -> Array:
 	return _forge_order.duplicate()
 
 
+static func forge_categories() -> Array:
+	_ensure()
+	return _forge_by_category.keys()
+
+
+static func forge_ids_for_category(category: String) -> Array:
+	_ensure()
+	var cat := category.to_lower()
+	if cat == "mortar":
+		cat = "cannon"
+	return (_forge_by_category.get(cat, []) as Array).duplicate()
+
+
 static func forge_upgrade(id: String) -> Dictionary:
 	_ensure()
 	return _forge.get(id, {})
 
 
-static func forge_cost(id: String, current_rank: int) -> int:
-	## Цена покупки следующего ранга (rank → rank+1). current_rank = уже купленный.
+static func forge_cost(id: String, current_rank: int = 0) -> int:
+	## Buy-once: цена одна. current_rank >= 1 → уже куплено → 0.
 	var u := forge_upgrade(id)
 	if u.is_empty():
 		return 0
-	var max_r := int(u.get("max_rank", 0))
-	if current_rank >= max_r:
+	if current_rank >= int(u.get("max_rank", 1)):
 		return 0
-	return int(u.get("cost_base", 50)) + current_rank * int(u.get("cost_step", 25))
+	return int(u.get("cost", u.get("cost_base", 50)))
+
+
+static func forge_display_name(id: String, lang: String = "en") -> String:
+	var u := forge_upgrade(id)
+	if u.is_empty():
+		return id
+	if lang == "ru":
+		return str(u.get("name_ru", u.get("name_en", id)))
+	return str(u.get("name_en", u.get("name_ru", id)))
+
+
+static func forge_description(id: String, lang: String = "en") -> String:
+	var u := forge_upgrade(id)
+	if u.is_empty():
+		return ""
+	if lang == "ru":
+		return str(u.get("desc_ru", u.get("desc_en", "")))
+	return str(u.get("desc_en", u.get("desc_ru", "")))
+
+
+## Индекс апгрейда внутри категории (0 = верхний). -1 если нет.
+static func forge_index_in_category(id: String) -> int:
+	var u := forge_upgrade(id)
+	if u.is_empty():
+		return -1
+	var cat := str(u.get("category", ""))
+	var arr: Array = _forge_by_category.get(cat, [])
+	return arr.find(id)
+
+
+## Предыдущий id в той же категории (для sequential unlock). "" если первый.
+static func forge_previous_in_category(id: String) -> String:
+	var idx := forge_index_in_category(id)
+	if idx <= 0:
+		return ""
+	var u := forge_upgrade(id)
+	var cat := str(u.get("category", ""))
+	var arr: Array = _forge_by_category.get(cat, [])
+	return str(arr[idx - 1])
 
 
 static func forge_multiplier_for_unit(unit: String, ranks: Dictionary) -> Dictionary:
-	## ranks: upgrade_id → rank. Возвращает { "range": 1.x, "fire_rate": 1.x } для unit.
+	## Пока новые апгрейды не дают range/fire_rate множители.
+	## Оставляем API, чтобы unit.gd не падал.
 	_ensure()
-	var t := unit.to_lower()
-	if t == "mortar":
-		t = "cannon"
-	var range_m := 1.0
-	var rate_m := 1.0
-	for id in _forge_order:
-		var u: Dictionary = _forge[id]
-		if str(u.get("unit", "")) != t:
-			continue
-		var rank := int(ranks.get(id, 0))
-		if rank <= 0:
-			continue
-		var bonus := float(u.get("bonus_per_rank", 0.0)) * float(rank)
-		match str(u.get("stat", "")):
-			"range":
-				range_m *= 1.0 + bonus
-			"fire_rate":
-				rate_m *= 1.0 + bonus
-	return {"range": range_m, "fire_rate": rate_m}
+	return {"range": 1.0, "fire_rate": 1.0}
 
 
 static func unit_open_level(unit: String) -> int:

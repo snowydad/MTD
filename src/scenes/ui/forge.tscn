@@ -2,8 +2,16 @@
 
 [ext_resource type="Script" uid="uid://cwymjjn2cxxtc" path="res://src/scripts/ui/forge.gd" id="1"]
 [ext_resource type="PackedScene" uid="uid://cnubl4ap0uju0" path="res://src/scenes/ui/ui_frame.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://dpmehmoxeqxj7" path="res://assets/sprites/ui/title_orange.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://ba6clcy83wkvw" path="res://assets/sprites/ui/button_green_big.png" id="4"]
+[ext_resource type="FontFile" uid="uid://d37f6b1jbtogj" path="res://assets/fonts/vz-farm.ttf" id="4_jnlcf"]
+[ext_resource type="Texture2D" uid="uid://bkfat6rqdgdqk" path="res://assets/sprites/ui/forge/category_archer.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://ckb80tbqp2lp4" path="res://assets/sprites/ui/forge/category_mage.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://bdj0ghctns5hc" path="res://assets/sprites/ui/forge/category_mortar.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://u10hcf0jmyci" path="res://assets/sprites/ui/forge/category_wall.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://cevunreij5m7a" path="res://assets/sprites/ui/forge/category_5.png" id="9"]
 
-[node name="Forge" type="Control" unique_id=502981791]
+[node name="Forge" type="Control" unique_id=963317549]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -12,33 +20,198 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1")
 
-[node name="Bg" type="ColorRect" parent="." unique_id=177778122]
+[node name="Bg" type="ColorRect" parent="." unique_id=1958613598]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.08, 0.09, 0.12, 1)
+mouse_filter = 2
+color = Color(0.14, 0.16, 0.2, 1)
 
-[node name="UIFrame" parent="." unique_id=28464558 instance=ExtResource("2")]
+[node name="UIFrame" parent="." unique_id=1623256415 instance=ExtResource("2")]
 
-[node name="Safe" type="MarginContainer" parent="." unique_id=321765558]
+[node name="Title" type="TextureRect" parent="." unique_id=982020059]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -280.0
+offset_top = 110.0
+offset_right = 280.0
+offset_bottom = 230.0
+grow_horizontal = 2
+mouse_filter = 2
+texture = ExtResource("3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="Title" unique_id=1150498294]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_top = -19.0
+offset_bottom = -13.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 32
-theme_override_constants/margin_top = 140
-theme_override_constants/margin_right = 32
-theme_override_constants/margin_bottom = 32
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.15, 0.05000001, 0, 1)
+theme_override_constants/outline_size = 12
+theme_override_fonts/font = ExtResource("4_jnlcf")
+theme_override_font_sizes/font_size = 72
+text = "FORGE"
+horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="Scroll" type="ScrollContainer" parent="Safe" unique_id=838031928]
-layout_mode = 2
+[node name="Categories" type="HBoxContainer" parent="." unique_id=1253980198]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 40.0
+offset_top = 250.0
+offset_right = -40.0
+offset_bottom = 420.0
+grow_horizontal = 2
+theme_override_constants/separation = 12
+alignment = 1
 
-[node name="List" type="VBoxContainer" parent="Safe/Scroll" unique_id=85252656]
+[node name="CatArcher" type="TextureRect" parent="Categories" unique_id=1605859676]
+custom_minimum_size = Vector2(140, 140)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 10
+mouse_filter = 2
+texture = ExtResource("5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CatMage" type="TextureRect" parent="Categories" unique_id=1552403742]
+custom_minimum_size = Vector2(140, 140)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+texture = ExtResource("6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CatMortar" type="TextureRect" parent="Categories" unique_id=1993263530]
+custom_minimum_size = Vector2(140, 140)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+texture = ExtResource("7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CatWall" type="TextureRect" parent="Categories" unique_id=239674855]
+custom_minimum_size = Vector2(140, 140)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+texture = ExtResource("8")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CatExtra" type="TextureRect" parent="Categories" unique_id=194919476]
+custom_minimum_size = Vector2(140, 140)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+texture = ExtResource("9")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Scroll" type="ScrollContainer" parent="." unique_id=1193035672]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = 440.0
+offset_right = -24.0
+offset_bottom = -520.0
+grow_horizontal = 2
+grow_vertical = 2
+horizontal_scroll_mode = 0
+
+[node name="Columns" type="HBoxContainer" parent="Scroll" unique_id=269654503]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Bottom" type="ColorRect" parent="." unique_id=1078983658]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -480.0
+grow_horizontal = 2
+grow_vertical = 0
+color = Color(0.9, 0.86, 0.78, 1)
+
+[node name="BottomMargin" type="MarginContainer" parent="Bottom" unique_id=1258186801]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 36
+
+[node name="VBox" type="VBoxContainer" parent="Bottom/BottomMargin" unique_id=915057072]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="UpgradeTitle" type="Label" parent="Bottom/BottomMargin/VBox" unique_id=447030085]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.1, 0.1, 0.12, 1)
+theme_override_font_sizes/font_size = 48
+text = "Pick the upgrade"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="UpgradeDesc" type="Label" parent="Bottom/BottomMargin/VBox" unique_id=1553826634]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.15, 0.15, 0.18, 1)
+theme_override_font_sizes/font_size = 34
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="UpgradeBtn" type="TextureButton" parent="Bottom/BottomMargin/VBox" unique_id=1539933837]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(520, 110)
+layout_mode = 2
+size_flags_horizontal = 4
+texture_normal = ExtResource("4")
+ignore_texture_size = true
+stretch_mode = 0
+
+[node name="UpgradeBtnLabel" type="Label" parent="Bottom/BottomMargin/VBox/UpgradeBtn" unique_id=2121250806]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.55)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 44
+text = "Upgrade"
+horizontal_alignment = 1
+vertical_alignment = 1
