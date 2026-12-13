@@ -225,38 +225,23 @@ func _build_columns() -> void:
 
 
 func _make_placeholder() -> Control:
-	var placeholder := Panel.new()
+	## Пустое посадочное место без рамки (только для выравнивания колонок).
+	var placeholder := Control.new()
 	placeholder.custom_minimum_size = SLOT_SIZE
 	placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.18, 0.2, 0.24, 1)
-	sb.set_corner_radius_all(12)
-	sb.set_border_width_all(2)
-	sb.border_color = Color(0.28, 0.3, 0.35, 1)
-	placeholder.add_theme_stylebox_override("panel", sb)
 	return placeholder
 
 
 func _make_slot(id: String) -> Control:
-	var root := Panel.new()
-	root.custom_minimum_size = SLOT_SIZE
+	## Без рамки. Иконка и glow — строго 1:1 (размер текстуры).
+	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.25, 0.27, 0.32, 1)
-	sb.set_corner_radius_all(14)
-	sb.set_border_width_all(2)
-	sb.border_color = Color(0.4, 0.42, 0.48, 1)
-	root.add_theme_stylebox_override("panel", sb)
+	root.custom_minimum_size = SLOT_SIZE
 
 	var glow := TextureRect.new()
 	glow.name = "Glow"
-	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	glow.offset_left = -12
-	glow.offset_top = -12
-	glow.offset_right = 12
-	glow.offset_bottom = 12
-	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	glow.stretch_mode = TextureRect.STRETCH_SCALE
+	glow.expand_mode = TextureRect.EXPAND_KEEP_SIZE
+	glow.stretch_mode = TextureRect.STRETCH_KEEP
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	glow.visible = false
 	var glow_tex := _tex(FORGE_DIR + "selected_glow.png")
@@ -264,25 +249,18 @@ func _make_slot(id: String) -> Control:
 		glow_tex = _tex(UI_DIR + "btn_glow.png")
 	if glow_tex:
 		glow.texture = glow_tex
+		glow.size = glow_tex.get_size()
 	root.add_child(glow)
 
 	var icon := TextureRect.new()
 	icon.name = "Icon"
-	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	icon.offset_left = 12
-	icon.offset_top = 12
-	icon.offset_right = -12
-	icon.offset_bottom = -12
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.expand_mode = TextureRect.EXPAND_KEEP_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(icon)
 
 	var cost_label := Label.new()
 	cost_label.name = "Cost"
-	cost_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	cost_label.offset_top = -42
-	cost_label.offset_bottom = -6
 	cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cost_label.add_theme_font_size_override("font_size", 28)
 	cost_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.25, 1))
@@ -302,11 +280,32 @@ func _make_slot(id: String) -> Control:
 	return root
 
 
-func _icon_paths(id: String, locked: bool) -> PackedStringArray:
+func _layout_slot_1to1(root: Control, icon: TextureRect, glow: TextureRect, cost_label: Label) -> void:
+	## Центрирует иконку/glow в native size, root = max(icon, glow).
+	var icon_s := Vector2(SLOT_SIZE)
+	if icon.texture:
+		icon_s = icon.texture.get_size()
+		icon.size = icon_s
+	var glow_s := icon_s
+	if glow.texture:
+		glow_s = glow.texture.get_size()
+		glow.size = glow_s
+	var cell := Vector2(maxi(icon_s.x, glow_s.x), maxi(icon_s.y, glow_s.y))
+	root.custom_minimum_size = cell
+	root.size = cell
+	icon.position = (cell - icon_s) * 0.5
+	glow.position = (cell - glow_s) * 0.5
+	## Цена под иконкой.
+	cost_label.position = Vector2(0, cell.y - 4)
+	cost_label.size = Vector2(cell.x, 36)
+
+
+func _icon_paths(id: String, use_locked_tex: bool) -> PackedStringArray:
+	## use_locked_tex=true → *_locked.png; иначе *_available.png
 	var u: Dictionary = GameData.forge_upgrade(id)
 	var icon_key := str(u.get("icon", id))
 	var paths := PackedStringArray()
-	if locked:
+	if use_locked_tex:
 		paths.append(FORGE_DIR + "%s_locked.png" % icon_key)
 		paths.append(FORGE_DIR + "_locked.png")
 	else:
@@ -323,7 +322,47 @@ func _load_first_tex(paths: PackedStringArray) -> Texture2D:
 	return null
 
 
+func _slot_state(id: String) -> String:
+	## Возвращает: "locked" | "available" | "purchased"
+	var pd := _pd()
+	var owned := false
+	if pd:
+		if pd.has_method("forge_is_owned"):
+			owned = bool(pd.forge_is_owned(id))
+		elif pd.has_method("forge_rank"):
+			owned = int(pd.forge_rank(id)) >= 1
+	if owned:
+		return "purchased"
+
+	## 1) Юнит категории ещё не открыт.
+	var u: Dictionary = GameData.forge_upgrade(id)
+	var cat := str(u.get("category", ""))
+	if cat in ["archer", "mage", "cannon"]:
+		var meta_lv := 1
+		if pd:
+			meta_lv = int(pd.max_unlocked_level)
+		if not GameData.is_unit_open(cat, meta_lv):
+			return "locked"
+
+	## 2) Sequential: предыдущий в колонке не куплен.
+	var prev := GameData.forge_previous_in_category(id)
+	if not prev.is_empty():
+		var prev_owned := false
+		if pd and pd.has_method("forge_is_owned"):
+			prev_owned = bool(pd.forge_is_owned(prev))
+		elif pd and pd.has_method("forge_rank"):
+			prev_owned = int(pd.forge_rank(prev)) >= 1
+		if not prev_owned:
+			return "locked"
+
+	return "available"
+
+
 func _apply_slot_visual(id: String) -> void:
+	## 3 состояния:
+	## 1) locked     → *_locked.png      (недоступна ни для чего)
+	## 2) available  → *_available.png + b&w shader (можно купить)
+	## 3) purchased  → *_available.png цветная (куплена)
 	if not _slots.has(id):
 		return
 	var slot: Dictionary = _slots[id]
@@ -331,36 +370,32 @@ func _apply_slot_visual(id: String) -> void:
 	var glow: TextureRect = slot["glow"]
 	var cost_label: Label = slot["cost"]
 
+	var state := _slot_state(id)
 	var pd := _pd()
-	var owned := false
-	var unlocked := true
 	var cost := 0
-	if pd:
-		if pd.has_method("forge_is_owned"):
-			owned = bool(pd.forge_is_owned(id))
-		elif pd.has_method("forge_rank"):
-			owned = int(pd.forge_rank(id)) >= 1
-		if pd.has_method("forge_is_unlocked"):
-			unlocked = bool(pd.forge_is_unlocked(id))
-		if pd.has_method("forge_next_cost"):
-			cost = int(pd.forge_next_cost(id))
+	if pd and pd.has_method("forge_next_cost"):
+		cost = int(pd.forge_next_cost(id))
 
-	var locked := (not unlocked) and (not owned)
-	var u: Dictionary = GameData.forge_upgrade(id)
-	var cat := str(u.get("category", ""))
-	if cat in ["archer", "mage", "cannon"] and pd:
-		if not GameData.is_unit_open(cat, int(pd.max_unlocked_level)):
-			locked = true
-
-	var tex := _load_first_tex(_icon_paths(id, locked))
-	icon.texture = tex
-	icon.material = null
-	if locked and _bw_mat and (tex == null or str(tex.resource_path).ends_with("_available.png")):
-		icon.material = _bw_mat
+	match state:
+		"locked":
+			icon.texture = _load_first_tex(_icon_paths(id, true))
+			icon.material = null
+			cost_label.text = ""
+		"available":
+			icon.texture = _load_first_tex(_icon_paths(id, false))
+			icon.material = _bw_mat
+			cost_label.text = str(cost) if cost > 0 else ""
+		"purchased":
+			icon.texture = _load_first_tex(_icon_paths(id, false))
+			icon.material = null
+			cost_label.text = ""
+		_:
+			icon.texture = _load_first_tex(_icon_paths(id, true))
+			icon.material = null
+			cost_label.text = ""
 
 	glow.visible = (_selected_id == id)
-	cost_label.text = "" if (owned or locked or cost <= 0) else str(cost)
-
+	_layout_slot_1to1(slot["root"] as Control, icon, glow, cost_label)
 
 func _clear_selection() -> void:
 	_selected_id = ""
