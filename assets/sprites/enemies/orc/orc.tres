@@ -1,0 +1,9 @@
+[gd_resource type="SpineSkeletonDataResource" format=3 uid="uid://mgojac8keqir"]
+
+[ext_resource type="SpineAtlasResource" uid="uid://cbwf0o325j7l2" path="res://assets/sprites/enemies/orc/orc.atlas" id="1_vpkgl"]
+[ext_resource type="SpineSkeletonFileResource" uid="uid://colrkbarqbhbd" path="res://assets/sprites/enemies/orc/orc.skel" id="2_kvb3b"]
+
+[resource]
+atlas_res = ExtResource("1_vpkgl")
+skeleton_file_res = ExtResource("2_kvb3b")
+default_mix = 0.1

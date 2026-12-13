@@ -1,0 +1,14 @@
+[remap]
+
+importer="spine.skel"
+type="SpineSkeletonFileResource"
+uid="uid://colrkbarqbhbd"
+path="res://.godot/imported/orc.skel-5b07f6fb7ea63016000297eaba8d54fc.spskel"
+
+[deps]
+
+source_file="res://assets/sprites/enemies/orc/orc.skel"
+dest_files=["res://.godot/imported/orc.skel-5b07f6fb7ea63016000297eaba8d54fc.spskel"]
+
+[params]
+

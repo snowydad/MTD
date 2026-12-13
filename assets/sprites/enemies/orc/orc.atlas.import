@@ -1,0 +1,16 @@
+[remap]
+
+importer="spine.atlas"
+type="SpineAtlasResource"
+uid="uid://cbwf0o325j7l2"
+path="res://.godot/imported/orc.atlas-5fe51885eb4c4034b24a696b7ce8316c.spatlas"
+
+[deps]
+
+source_file="res://assets/sprites/enemies/orc/orc.atlas"
+dest_files=["res://.godot/imported/orc.atlas-5fe51885eb4c4034b24a696b7ce8316c.spatlas"]
+
+[params]
+
+normal_map_prefix="n"
+specular_map_prefix="s"
