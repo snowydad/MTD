@@ -5,7 +5,7 @@ extends RefCounted
 
 const ENEMIES_PATH := "res://assets/data/enemies.tsv"
 const ECONOMY_PATH := "res://assets/data/economy.tsv"
-const UNITS_PATH := "res://assets/data/units.json"
+const UNITS_DIR := "res://assets/data/units/"
 ## Новая кузница (buy-once):
 const FORGE_UPGRADES_PATH := "res://assets/data/forge_upgrades_new.tsv"
 const FORGE_ORDER_PATH := "res://assets/data/forge_order.tsv"
@@ -135,26 +135,23 @@ static func apply_to_enemy(enemy: Node, type: String) -> void:
 
 static func _load_units() -> void:
 	_units = {}
-	if not FileAccess.file_exists(UNITS_PATH):
-		push_error("GameData: нет " + UNITS_PATH)
-		return
-	var f := FileAccess.open(UNITS_PATH, FileAccess.READ)
-	if f == null:
-		return
-	var text := f.get_as_text()
-	f.close()
-	var data = JSON.parse_string(text)
-	if typeof(data) != TYPE_DICTIONARY:
-		push_error("GameData: units.json — ожидался объект")
-		return
-	for type_key in data.keys():
-		var tname := str(type_key).to_lower()
-		var levels = data[type_key]
-		if typeof(levels) != TYPE_DICTIONARY:
+	for tname in ["archer", "mage", "cannon"]:
+		var path: String = UNITS_DIR + tname + ".json"
+		if not FileAccess.file_exists(path):
+			push_error("GameData: нет " + path)
+			continue
+		var f := FileAccess.open(path, FileAccess.READ)
+		if f == null:
+			push_error("GameData: не удалось открыть " + path)
+			continue
+		var data = JSON.parse_string(f.get_as_text())
+		f.close()
+		if typeof(data) != TYPE_DICTIONARY:
+			push_error("GameData: " + path + " — ожидался объект")
 			continue
 		_units[tname] = {}
-		for lv_key in levels.keys():
-			var st = levels[lv_key]
+		for lv_key in data.keys():
+			var st = data[lv_key]
 			if typeof(st) != TYPE_DICTIONARY:
 				continue
 			# legacy "damage" → dhp if dhp missing

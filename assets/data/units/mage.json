@@ -1,0 +1,26 @@
+{
+  "1": {
+    "dhp": 4,
+    "mhp": 12,
+    "amp": 2,
+    "attack_speed": 0.4,
+    "range": 900,
+    "splash_radius": 0
+  },
+  "2": {
+    "dhp": 6,
+    "mhp": 18,
+    "amp": 3,
+    "attack_speed": 0.8,
+    "range": 920,
+    "splash_radius": 0
+  },
+  "3": {
+    "dhp": 12,
+    "mhp": 36,
+    "amp": 6,
+    "attack_speed": 1.2,
+    "range": 940,
+    "splash_radius": 0
+  }
+}
