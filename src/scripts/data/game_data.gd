@@ -6,6 +6,8 @@ extends RefCounted
 const ENEMIES_PATH := "res://assets/data/enemies.tsv"
 const ECONOMY_PATH := "res://assets/data/economy.tsv"
 const UNITS_DIR := "res://assets/data/units/"
+## Базовые файлы юнитов (не апгрейды): units/archer.json и т.п.
+const UNIT_BASE_NAMES := ["archer", "mage", "cannon"]
 ## Новая кузница (buy-once):
 const FORGE_UPGRADES_PATH := "res://assets/data/forge_upgrades_new.tsv"
 const FORGE_ORDER_PATH := "res://assets/data/forge_order.tsv"
@@ -339,7 +341,45 @@ static func _load_forge() -> void:
 				_forge_by_category[cat] = []
 			_forge_by_category[cat].append(id)
 
+	## 4) игровые параметры апгрейдов: units/<id>.json (свободный JSON, формат A)
+	_load_forge_params()
 	print("GameData: forge ", _forge_order, " by_cat ", _forge_by_category.keys(), " unit_open ", _unit_open)
+
+
+static func _load_forge_params() -> void:
+	## Для каждого id кузницы, если есть units/<id>.json и это не база юнита — кладём в entry["params"].
+	for id in _forge.keys():
+		var sid := str(id)
+		if sid in UNIT_BASE_NAMES:
+			continue
+		var path := UNITS_DIR + sid + ".json"
+		if not FileAccess.file_exists(path):
+			_forge[sid]["params"] = {}
+			continue
+		var f := FileAccess.open(path, FileAccess.READ)
+		if f == null:
+			_forge[sid]["params"] = {}
+			continue
+		var data = JSON.parse_string(f.get_as_text())
+		f.close()
+		if typeof(data) != TYPE_DICTIONARY:
+			push_warning("GameData: %s — ожидался объект JSON" % path)
+			_forge[sid]["params"] = {}
+			continue
+		_forge[sid]["params"] = data
+		print("GameData: forge params ", sid, " → ", data)
+
+
+static func forge_params(id: String) -> Dictionary:
+	## Игровые параметры апгрейда из units/<id>.json (пустой Dictionary, если файла нет).
+	_ensure()
+	var u: Dictionary = _forge.get(id, {})
+	if u.is_empty():
+		return {}
+	var p = u.get("params", {})
+	if typeof(p) != TYPE_DICTIONARY:
+		return {}
+	return (p as Dictionary).duplicate(true)
 
 
 static func forge_upgrade_ids() -> Array:

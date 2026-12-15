@@ -5,7 +5,7 @@ const Z_UNITS := 40
 const Z_UNIT_JUMP := 45
 
 ## Базовый юнит на стене.
-## Статы из GameData/units.json. После приземления ищет врагов и стреляет.
+## Статы из assets/data/units/<unit>.json. После приземления ищет врагов и стреляет.
 ## Мерж: 3 одинаковых → 1 следующего уровня.
 ## Spine: idle loop; attack one-shot с задержкой вылета снаряда (attack_moment).
 
@@ -116,7 +116,7 @@ func _type_key() -> String:
 
 
 func _apply_stats() -> void:
-	## Статы из assets/data/units.json по type+level, затем глобальные перки.
+	## Статы из assets/data/units/<unit>.json по type+level, затем глобальные перки.
 	var base: Dictionary = GameData.unit_stats(_type_key(), level)
 	if base.is_empty():
 		push_warning("GameData: нет статов %s lv%d" % [_type_key(), level])
