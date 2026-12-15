@@ -383,12 +383,9 @@ func _process_wall_attack(delta: float) -> void:
 
 ## Урон по пулам: amp→AP, mhp→MP, dhp→HP.
 ## HP получает урон только если AP<=0 и MP<=0 (сначала все защиты).
-func take_damage(dhp: float = 0.0, mhp: float = 0.0, amp: float = 0.0, impact_direction: Vector2 = Vector2.ZERO, is_crit: bool = false) -> void:
+func take_damage(dhp: float = 0.0, mhp: float = 0.0, amp: float = 0.0, impact_direction: Vector2 = Vector2.ZERO) -> void:
 	if not _alive or _dying:
 		return
-
-	if is_crit:
-		_show_crit()
 
 	#var total := maxf(dhp, 0.0) + maxf(mhp, 0.0) + maxf(amp, 0.0)
 	var total := maxf(maxf(dhp, 0.0), maxf(maxf(mhp, 0.0), maxf(amp, 0.0)))
@@ -412,27 +409,6 @@ func take_damage(dhp: float = 0.0, mhp: float = 0.0, amp: float = 0.0, impact_di
 
 	if hp <= 0.0:
 		_start_die()
-
-
-func _show_crit() -> void:
-	var label := Label.new()
-	label.text = "CRIT"
-	label.add_theme_font_size_override("font_size", 28)
-	label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.18, 1.0))
-	label.add_theme_color_override("font_outline_color", Color(0.12, 0.06, 0.02, 1.0))
-	label.add_theme_constant_override("outline_size", 6)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.position = Vector2(-42.0, -82.0)
-	label.size = Vector2(84.0, 36.0)
-	label.z_index = 100
-	add_child(label)
-
-	var tween := label.create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(label, "position:y", label.position.y - 42.0, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(label, "modulate:a", 0.0, 0.65).set_trans(Tween.TRANS_LINEAR)
-	tween.set_parallel(false)
-	tween.tween_callback(label.queue_free)
 
 
 func _start_die() -> void:
