@@ -24,6 +24,10 @@ var attack_range: float = 300.0
 var splash_radius: float = 0.0
 var accuracy: float = 1.0
 
+## Параметры критического удара лучника из archer_crit.json.
+var crit_chance: float = 0.0
+var crit_multiplier: float = 1.0
+
 var slot_index: int = -1
 var target_global: Vector2 = Vector2.ZERO
 
@@ -130,8 +134,18 @@ func _apply_stats() -> void:
 	splash_radius = float(base.get("splash_radius", 0.0))
 	accuracy = 1.0
 
-	# Мета-апгрейды кузницы (Distance / Fire Rate) — из ProgressData.
+	# По умолчанию крит отключён. Включается только после покупки улучшения.
+	crit_chance = 0.0
+	crit_multiplier = 1.0
+
+	# Мета-апгрейды кузницы (Distance / Fire Rate / Crit) — из ProgressData.
 	var pd := _progress()
+	if unit_type == UnitType.ARCHER and pd != null and pd.has_method("forge_rank"):
+		if int(pd.forge_rank("archer_crit")) > 0:
+			var crit_params: Dictionary = GameData.forge_params("archer_crit")
+			crit_chance = clampf(float(crit_params.get("chance", 0.0)), 0.0, 1.0)
+			crit_multiplier = maxf(float(crit_params.get("damage_multiplier", 1.0)), 1.0)
+
 	if pd != null and pd.has_method("unit_forge_multipliers"):
 		var fm: Dictionary = pd.unit_forge_multipliers(_type_key())
 		attack_range *= float(fm.get("range", 1.0))
@@ -340,7 +354,9 @@ func _fire_at(target: Enemy) -> void:
 	var from := global_position + muzzle_offset
 	match unit_type:
 		UnitType.ARCHER:
-			proj.launch(from, target, dhp, mhp, amp, accuracy, arrow_flight_time)
+			var is_crit := crit_chance > 0.0 and randf() < crit_chance
+			var shot_dhp := dhp * crit_multiplier if is_crit else dhp
+			proj.launch(from, target, shot_dhp, mhp, amp, accuracy, arrow_flight_time, splash_radius, is_crit)
 		UnitType.MAGE:
 			proj.launch(from, target, dhp, mhp, amp, accuracy, level)
 		UnitType.CANNON:
