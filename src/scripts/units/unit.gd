@@ -23,8 +23,6 @@ var attack_speed: float = 1.0
 var attack_range: float = 300.0
 var splash_radius: float = 0.0
 var accuracy: float = 1.0
-var crit_chance: float = 0.0
-var crit_multiplier: float = 1.0
 
 var slot_index: int = -1
 var target_global: Vector2 = Vector2.ZERO
@@ -134,13 +132,6 @@ func _apply_stats() -> void:
 
 	# Мета-апгрейды кузницы (Distance / Fire Rate) — из ProgressData.
 	var pd := _progress()
-	crit_chance = 0.0
-	crit_multiplier = 1.0
-	if unit_type == UnitType.ARCHER and pd != null and pd.has_method("forge_rank"):
-		if int(pd.forge_rank("archer_crit")) > 0:
-			var crit_params := GameData.forge_params("archer_crit")
-			crit_chance = clampf(float(crit_params.get("chance", 0.0)), 0.0, 1.0)
-			crit_multiplier = maxf(float(crit_params.get("damage_multiplier", 1.0)), 1.0)
 	if pd != null and pd.has_method("unit_forge_multipliers"):
 		var fm: Dictionary = pd.unit_forge_multipliers(_type_key())
 		attack_range *= float(fm.get("range", 1.0))
@@ -349,7 +340,7 @@ func _fire_at(target: Enemy) -> void:
 	var from := global_position + muzzle_offset
 	match unit_type:
 		UnitType.ARCHER:
-			proj.launch(from, target, dhp, mhp, amp, accuracy, arrow_flight_time, crit_chance, crit_multiplier)
+			proj.launch(from, target, dhp, mhp, amp, accuracy, arrow_flight_time)
 		UnitType.MAGE:
 			proj.launch(from, target, dhp, mhp, amp, accuracy, level)
 		UnitType.CANNON:
