@@ -27,6 +27,8 @@ var accuracy: float = 1.0
 ## Параметры критического удара лучника из archer_crit.json.
 var crit_chance: float = 0.0
 var crit_multiplier: float = 1.0
+## Бронебойность: множитель amp (урон по AP) из archer_armor_break.json.
+var armor_break_amp_mul: float = 1.0
 
 var slot_index: int = -1
 var target_global: Vector2 = Vector2.ZERO
@@ -134,17 +136,22 @@ func _apply_stats() -> void:
 	splash_radius = float(base.get("splash_radius", 0.0))
 	accuracy = 1.0
 
-	# По умолчанию крит отключён. Включается только после покупки улучшения.
+	# По умолчанию крит и бронебойность выключены — только после покупки в кузнице.
 	crit_chance = 0.0
 	crit_multiplier = 1.0
+	armor_break_amp_mul = 1.0
 
-	# Мета-апгрейды кузницы (Distance / Fire Rate / Crit) — из ProgressData.
+	# Мета-апгрейды кузницы — из ProgressData + units/<id>.json.
 	var pd := _progress()
 	if unit_type == UnitType.ARCHER and pd != null and pd.has_method("forge_rank"):
 		if int(pd.forge_rank("archer_crit")) > 0:
 			var crit_params: Dictionary = GameData.forge_params("archer_crit")
 			crit_chance = clampf(float(crit_params.get("chance", 0.0)), 0.0, 1.0)
 			crit_multiplier = maxf(float(crit_params.get("damage_multiplier", 1.0)), 1.0)
+		if int(pd.forge_rank("archer_armor_break")) > 0:
+			var ab_params: Dictionary = GameData.forge_params("archer_armor_break")
+			armor_break_amp_mul = maxf(float(ab_params.get("amp_multiplier", 1.0)), 1.0)
+			amp *= armor_break_amp_mul
 
 	if pd != null and pd.has_method("unit_forge_multipliers"):
 		var fm: Dictionary = pd.unit_forge_multipliers(_type_key())
