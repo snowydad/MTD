@@ -136,7 +136,7 @@ static func apply_to_enemy(enemy: Node, type: String) -> void:
 
 
 static func _load_units() -> void:
-	_units = {}
+	_units = {} 
 	for tname in ["archer", "mage", "cannon"]:
 		var path: String = UNITS_DIR + tname + ".json"
 		if not FileAccess.file_exists(path):
