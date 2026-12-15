@@ -34,6 +34,8 @@ var dhp: float = 0.0
 var mhp: float = 0.0
 var amp: float = 0.0
 var accuracy: float = 1.0
+var is_crit: bool = false
+var crit_multiplier: float = 1.0
 var _flying: bool = true
 var _stuck: bool = false
 var _target: Enemy = null
@@ -50,7 +52,7 @@ var _base_scale: Vector2 = Vector2.ONE
 @onready var sprite: Sprite2D = $Sprite2D
 
 
-func launch(from_global: Vector2, target: Enemy, p_dhp: float = 0.0, p_mhp: float = 0.0, p_amp: float = 0.0, acc: float = 1.0, _flight_time: float = -1.0) -> void:
+func launch(from_global: Vector2, target: Enemy, p_dhp: float = 0.0, p_mhp: float = 0.0, p_amp: float = 0.0, acc: float = 1.0, _flight_time: float = -1.0, p_crit_chance: float = 0.0, p_crit_multiplier: float = 1.0) -> void:
 	global_position = from_global
 	_from = from_global
 	_prev_pos = from_global
@@ -58,6 +60,8 @@ func launch(from_global: Vector2, target: Enemy, p_dhp: float = 0.0, p_mhp: floa
 	mhp = p_mhp
 	amp = p_amp
 	accuracy = maxf(acc, 0.05)
+	is_crit = randf() < clampf(p_crit_chance, 0.0, 1.0)
+	crit_multiplier = maxf(p_crit_multiplier, 1.0) if is_crit else 1.0
 	_target = target
 	_flying = true
 	_stuck = false
@@ -175,7 +179,7 @@ func _update_rotation(dir: Vector2) -> void:
 func _try_hit() -> bool:
 	if is_instance_valid(_target) and _target._alive:
 		if global_position.distance_to(_target.global_position) <= hit_radius:
-			_target.take_damage(dhp, mhp, amp, _last_dir)
+			_target.take_damage(dhp * crit_multiplier, mhp * crit_multiplier, amp * crit_multiplier, _last_dir, is_crit)
 			_remove()
 			return true
 
@@ -184,7 +188,7 @@ func _try_hit() -> bool:
 		if e == null or not e._alive:
 			continue
 		if global_position.distance_to(e.global_position) <= hit_radius:
-			e.take_damage(dhp, mhp, amp, _last_dir)
+			e.take_damage(dhp * crit_multiplier, mhp * crit_multiplier, amp * crit_multiplier, _last_dir, is_crit)
 			_remove()
 			return true
 	return false
