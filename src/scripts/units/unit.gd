@@ -136,10 +136,11 @@ func _apply_stats() -> void:
 	splash_radius = float(base.get("splash_radius", 0.0))
 	accuracy = 1.0
 
-	# По умолчанию крит и бронебойность выключены — только после покупки в кузнице.
+	# По умолчанию крит / бронебойность / меткость выключены — только после покупки в кузнице.
 	crit_chance = 0.0
 	crit_multiplier = 1.0
 	armor_break_amp_mul = 1.0
+	var forge_accuracy_mul := 1.0
 
 	# Мета-апгрейды кузницы — из ProgressData + units/<id>.json.
 	var pd := _progress()
@@ -152,6 +153,9 @@ func _apply_stats() -> void:
 			var ab_params: Dictionary = GameData.forge_params("archer_armor_break")
 			armor_break_amp_mul = maxf(float(ab_params.get("amp_multiplier", 1.0)), 1.0)
 			amp *= armor_break_amp_mul
+		if int(pd.forge_rank("archer_accuracy")) > 0:
+			var acc_params: Dictionary = GameData.forge_params("archer_accuracy")
+			forge_accuracy_mul = maxf(float(acc_params.get("accuracy_multiplier", 1.0)), 1.0)
 
 	if pd != null and pd.has_method("unit_forge_multipliers"):
 		var fm: Dictionary = pd.unit_forge_multipliers(_type_key())
@@ -161,6 +165,7 @@ func _apply_stats() -> void:
 	# Боевые перки волны (main).
 	var tree := get_tree()
 	if tree == null:
+		accuracy *= forge_accuracy_mul
 		return
 	var main := tree.get_first_node_in_group("game_main") as Node
 	if main != null and main.has_method("get_perk_multipliers"):
@@ -172,6 +177,8 @@ func _apply_stats() -> void:
 		attack_range *= float(m.get("range", 1.0))
 		attack_speed *= float(m.get("speed", 1.0))
 		accuracy = float(m.get("accuracy", 1.0))
+	# Forge accuracy после перка волны (перк задаёт базу, кузница множит).
+	accuracy *= forge_accuracy_mul
 
 
 func _apply_visual_level() -> void:
