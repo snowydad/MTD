@@ -156,6 +156,10 @@ func _apply_stats() -> void:
 		if int(pd.forge_rank("archer_accuracy")) > 0:
 			var acc_params: Dictionary = GameData.forge_params("archer_accuracy")
 			forge_accuracy_mul = maxf(float(acc_params.get("accuracy_multiplier", 1.0)), 1.0)
+		if int(pd.forge_rank("archer_damage")) > 0:
+			var dmg_params: Dictionary = GameData.forge_params("archer_damage")
+			var dhp_mul := maxf(float(dmg_params.get("dhp_multiplier", 1.0)), 1.0)
+			dhp *= dhp_mul
 
 	if pd != null and pd.has_method("unit_forge_multipliers"):
 		var fm: Dictionary = pd.unit_forge_multipliers(_type_key())
