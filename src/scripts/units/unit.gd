@@ -1,3 +1,4 @@
+
 class_name Unit
 extends Node2D
 
@@ -16,9 +17,9 @@ signal landed(unit: Unit)
 @export var unit_type: UnitType = UnitType.ARCHER
 @export var level: int = 1
 
-var dhp: float = 0.0  # урон по HP
-var mhp: float = 0.0  # урон по MP (маг. защита)
-var amp: float = 0.0  # урон по AP (броня)
+var dhp: float = 0.0
+var mhp: float = 0.0
+var amp: float = 0.0
 var attack_speed: float = 1.0
 var attack_range: float = 300.0
 var splash_radius: float = 0.0
@@ -27,8 +28,12 @@ var accuracy: float = 1.0
 ## Параметры критического удара лучника из archer_crit.json.
 var crit_chance: float = 0.0
 var crit_multiplier: float = 1.0
-## Бронебойность: множитель amp (урон по AP) из archer_armor_break.json.
+
+## Бронебойность: множитель amp из archer_armor_break.json.
 var armor_break_amp_mul: float = 1.0
+
+## Куплена ли способность двойного выстрела.
+var double_shot_enabled: bool = false
 
 var slot_index: int = -1
 var target_global: Vector2 = Vector2.ZERO
@@ -41,9 +46,9 @@ var target_global: Vector2 = Vector2.ZERO
 @export_group("Combat")
 @export var projectile_scene: PackedScene
 @export var arrow_flight_time: float = 0.45
-## Точка вылета снаряда относительно unit. Задавай в СЦЕНЕ юнита (archer/mage/mortar.tscn), не в скрипте — иначе общее для всех.
+## Точка вылета снаряда относительно unit.
 @export var muzzle_offset: Vector2 = Vector2(0, -40)
-## Секунды от начала attack до появления снаряда. Тоже per-scene.
+## Секунды от начала attack до появления снаряда.
 @export var attack_moment: float = 0.0
 
 @export_group("Spine")
@@ -57,17 +62,15 @@ var _flight_max: float = 0.0
 var _landed: bool = false
 var _attack_cd: float = 0.0
 
-## Идёт цикл атаки (кулдаун периода); снаряд ждёт attack_moment.
+## Идёт цикл атаки; снаряд ждёт attack_moment.
 var _attacking: bool = false
 var _attack_timer: float = 0.0
 var _shot_done: bool = false
-## Уже вернулись в idle после клипа attack (не ждём весь period).
 var _attack_anim_finished: bool = false
 var _pending_target: Enemy = null
 
-## Занят мержем (не брать в новую тройку). Во время паузы ещё стреляет.
+## Занят мержем.
 var merge_locked: bool = false
-## Сейчас съезжается — не атакует.
 var is_merging: bool = false
 
 @onready var sprite: Sprite2D = get_node_or_null("Sprite2D") as Sprite2D
@@ -105,7 +108,6 @@ func _init_spine() -> void:
 		return
 	if spine.has_method("get_animation_state"):
 		_spine_state = spine.get_animation_state()
-	# Скрыть статичный спрайт, если есть Spine.
 	if sprite != null:
 		sprite.visible = false
 
@@ -122,7 +124,6 @@ func _type_key() -> String:
 
 
 func _apply_stats() -> void:
-	## Статы из assets/data/units/<unit>.json по type+level, затем глобальные перки.
 	var base: Dictionary = GameData.unit_stats(_type_key(), level)
 	if base.is_empty():
 		push_warning("GameData: нет статов %s lv%d" % [_type_key(), level])
@@ -136,30 +137,39 @@ func _apply_stats() -> void:
 	splash_radius = float(base.get("splash_radius", 0.0))
 	accuracy = 1.0
 
-	# По умолчанию крит / бронебойность / меткость выключены — только после покупки в кузнице.
+	# По умолчанию способности выключены.
 	crit_chance = 0.0
 	crit_multiplier = 1.0
 	armor_break_amp_mul = 1.0
+	double_shot_enabled = false
+
 	var forge_accuracy_mul := 1.0
 
-	# Мета-апгрейды кузницы — из ProgressData + units/<id>.json.
 	var pd := _progress()
+
 	if unit_type == UnitType.ARCHER and pd != null and pd.has_method("forge_rank"):
+
 		if int(pd.forge_rank("archer_crit")) > 0:
 			var crit_params: Dictionary = GameData.forge_params("archer_crit")
 			crit_chance = clampf(float(crit_params.get("chance", 0.0)), 0.0, 1.0)
 			crit_multiplier = maxf(float(crit_params.get("damage_multiplier", 1.0)), 1.0)
+
 		if int(pd.forge_rank("archer_armor_break")) > 0:
 			var ab_params: Dictionary = GameData.forge_params("archer_armor_break")
 			armor_break_amp_mul = maxf(float(ab_params.get("amp_multiplier", 1.0)), 1.0)
 			amp *= armor_break_amp_mul
+
 		if int(pd.forge_rank("archer_accuracy")) > 0:
 			var acc_params: Dictionary = GameData.forge_params("archer_accuracy")
 			forge_accuracy_mul = maxf(float(acc_params.get("accuracy_multiplier", 1.0)), 1.0)
+
 		if int(pd.forge_rank("archer_damage")) > 0:
 			var dmg_params: Dictionary = GameData.forge_params("archer_damage")
 			var dhp_mul := maxf(float(dmg_params.get("dhp_multiplier", 1.0)), 1.0)
 			dhp *= dhp_mul
+
+		# Двойной выстрел.
+		double_shot_enabled = int(pd.forge_rank("archer_double_shot")) > 0
 
 	if pd != null and pd.has_method("unit_forge_multipliers"):
 		var fm: Dictionary = pd.unit_forge_multipliers(_type_key())
@@ -171,7 +181,9 @@ func _apply_stats() -> void:
 	if tree == null:
 		accuracy *= forge_accuracy_mul
 		return
+
 	var main := tree.get_first_node_in_group("game_main") as Node
+
 	if main != null and main.has_method("get_perk_multipliers"):
 		var m: Dictionary = main.get_perk_multipliers()
 		var dmul := float(m.get("damage", 1.0))
@@ -181,16 +193,17 @@ func _apply_stats() -> void:
 		attack_range *= float(m.get("range", 1.0))
 		attack_speed *= float(m.get("speed", 1.0))
 		accuracy = float(m.get("accuracy", 1.0))
-	# Forge accuracy после перка волны (перк задаёт базу, кузница множит).
+
 	accuracy *= forge_accuracy_mul
 
 
 func _apply_visual_level() -> void:
 	if sprite == null:
 		return
-	# Пока нет отдельных спрайтов — масштаб + лёгкий tint
+
 	var s := 1.0 + (level - 1) * 0.28
 	sprite.scale = Vector2(s, s)
+
 	match level:
 		1:
 			sprite.modulate = Color.WHITE
@@ -198,9 +211,11 @@ func _apply_visual_level() -> void:
 			sprite.modulate = Color(1.15, 1.05, 0.75)
 		_:
 			sprite.modulate = Color(1.25, 0.95, 0.55)
+
 	if spine != null:
 		var ss := 0.6 * (1.0 + (level - 1) * 0.12)
 		spine.scale = Vector2(ss, ss)
+
 		match level:
 			1:
 				spine.modulate = Color.WHITE
@@ -240,6 +255,7 @@ func _process(delta: float) -> void:
 		_flight_time += delta
 		_velocity.y += gravity * delta
 		global_position += _velocity * delta
+
 		if _flight_time >= _flight_max:
 			_flying = false
 			global_position = target_global
@@ -251,6 +267,7 @@ func _process(delta: float) -> void:
 
 	if not _landed:
 		return
+
 	if is_merging:
 		return
 
@@ -259,6 +276,7 @@ func _process(delta: float) -> void:
 		return
 
 	_attack_cd -= delta
+
 	if _attack_cd <= 0.0:
 		var target := _find_target()
 		if target != null:
@@ -274,13 +292,12 @@ func _begin_attack(target: Enemy) -> void:
 	_attack_anim_finished = false
 	_pending_target = target
 	_play_spine_attack()
-	# Если moment = 0 — стреляем сразу.
+
 	if attack_moment <= 0.0:
 		_release_shot()
 
 
 func _attack_anim_duration() -> float:
-	## Длительность клипа attack из Spine; иначе fallback после moment.
 	if spine != null and spine.has_method("get_skeleton"):
 		var sk = spine.get_skeleton()
 		if sk != null and sk.has_method("get_data"):
@@ -292,11 +309,13 @@ func _attack_anim_duration() -> float:
 						return maxf(float(anim.duration), 0.05)
 					if anim.has_method("get_duration"):
 						return maxf(float(anim.get_duration()), 0.05)
+
 	return maxf(attack_moment + 0.2, 0.4)
 
 
 func _process_attack(delta: float) -> void:
 	_attack_timer += delta
+
 	var period := 1.0 / maxf(attack_speed, 0.05)
 	var moment := clampf(attack_moment, 0.0, period)
 	var anim_len := minf(_attack_anim_duration(), period)
@@ -304,16 +323,15 @@ func _process_attack(delta: float) -> void:
 	if not _shot_done and _attack_timer >= moment:
 		_release_shot()
 
-	# Сразу после клипа attack → idle (не зависать на последнем кадре до конца period).
 	if not _attack_anim_finished and _attack_timer >= anim_len:
 		_attack_anim_finished = true
 		_play_spine_idle()
 
-	# Конец fire-rate периода — можно начинать следующую атаку.
 	if _attack_timer >= period:
 		_attacking = false
 		_pending_target = null
 		_attack_cd = 0.001
+
 		if not _attack_anim_finished:
 			_attack_anim_finished = true
 			_play_spine_idle()
@@ -322,18 +340,34 @@ func _process_attack(delta: float) -> void:
 func _release_shot() -> void:
 	if _shot_done:
 		return
+
 	_shot_done = true
-	var target := _pending_target
-	if target == null or not is_instance_valid(target) or not target._alive:
-		# Цель пропала — всё равно завершаем цикл без выстрела.
+
+	# Двойной выстрел: в момент выпуска заново выбираем
+	# две ближайшие живые цели в радиусе атаки.
+	if unit_type == UnitType.ARCHER and double_shot_enabled:
+		var targets := _find_targets(2)
+
+		for target in targets:
+			_fire_at(target)
+
 		return
+
+	# Обычный выстрел — прежнее поведение.
+	var target := _pending_target
+
+	if target == null or not is_instance_valid(target) or not target._alive:
+		return
+
 	_fire_at(target)
 
 
 func move_to_slot(to_global: Vector2) -> void:
 	if _flying or is_merging:
 		return
+
 	target_global = to_global
+
 	var tween := create_tween()
 	tween.set_ease(Tween.EASE_IN_OUT)
 	tween.set_trans(Tween.TRANS_QUAD)
@@ -347,38 +381,91 @@ func is_ready_on_wall() -> bool:
 func _find_target() -> Enemy:
 	var best: Enemy = null
 	var best_d := attack_range
+
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var e := node as Enemy
+
 		if e == null or not e._alive:
 			continue
+
 		var d := global_position.distance_to(e.global_position)
+
 		if d <= best_d:
 			best_d = d
 			best = e
+
 	return best
+
+
+## Возвращает до max_targets ближайших живых врагов
+## в пределах attack_range.
+## Один враг не может попасть в результат дважды.
+func _find_targets(max_targets: int) -> Array[Enemy]:
+	var result: Array[Enemy] = []
+	var excluded: Dictionary = {}
+	var range_squared := attack_range * attack_range
+
+	for i in range(max_targets):
+		var best: Enemy = null
+		var best_d_squared := range_squared
+
+		for node in get_tree().get_nodes_in_group("enemies"):
+			var e := node as Enemy
+
+			if e == null or not e._alive:
+				continue
+
+			var instance_id := e.get_instance_id()
+
+			if excluded.has(instance_id):
+				continue
+
+			var d_squared := global_position.distance_squared_to(e.global_position)
+
+			if d_squared <= best_d_squared:
+				best_d_squared = d_squared
+				best = e
+
+		if best == null:
+			break
+
+		result.append(best)
+		excluded[best.get_instance_id()] = true
+
+	return result
 
 
 func _fire_at(target: Enemy) -> void:
 	if projectile_scene == null:
 		push_warning("Unit: projectile_scene not set")
 		return
+
 	var proj = projectile_scene.instantiate()
+
 	var parent := get_parent()
+
 	while parent and parent.name != "World":
 		parent = parent.get_parent()
+
 	if parent == null:
 		parent = get_tree().current_scene
+
 	parent.add_child(proj)
+
 	var from := global_position + muzzle_offset
+
 	match unit_type:
 		UnitType.ARCHER:
 			var is_crit := crit_chance > 0.0 and randf() < crit_chance
 			var shot_dhp := dhp * crit_multiplier if is_crit else dhp
 			proj.launch(from, target, shot_dhp, mhp, amp, accuracy, arrow_flight_time, splash_radius, is_crit)
+
 		UnitType.MAGE:
 			proj.launch(from, target, dhp, mhp, amp, accuracy, level)
+
 		UnitType.CANNON:
 			proj.launch(from, target, dhp, mhp, amp, accuracy, level, splash_radius)
+
 		_:
 			proj.launch(from, target, dhp, mhp, amp, accuracy)
 
@@ -394,16 +481,21 @@ func _play_spine_attack() -> void:
 func _play_spine_animation(animation_name: String, loop: bool) -> void:
 	if _spine_state == null:
 		_init_spine()
+
 	if _spine_state == null:
 		return
+
 	if loop and _current_spine_animation == animation_name:
 		return
+
 	_spine_state.set_animation(animation_name, loop, 0)
 	_current_spine_animation = animation_name
 
 
 func _progress() -> Node:
 	var tree := get_tree()
+
 	if tree == null:
 		return null
+
 	return tree.root.get_node_or_null("ProgressData")
