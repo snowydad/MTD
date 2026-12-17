@@ -50,8 +50,6 @@ extends Node2D
 var hp: float = 30.0
 var ap: float = 0.0
 var mp: float = 0.0
-## DPS горения. Эффект действует до смерти врага.
-var burn_dps: float = 0.0
 var _wall_y: float = 0.0  # из Main через setup
 var _stop_y: float = 0.0  # wall_y - wall_attack
 var _field_x_min: float = 35.0
@@ -135,7 +133,6 @@ func setup(spawn_pos: Vector2, wall_y: float, x_min: float = 35.0, x_max: float 
 	hp = max_hp
 	ap = max_ap
 	mp = max_mp
-	burn_dps = 0.0
 	_alive = true
 	_dying = false
 	_attacking = false
@@ -164,13 +161,6 @@ func _process(delta: float) -> void:
 		return
 	if not _alive:
 		return
-	# Горение действует независимо от движения, заморозки и атаки стены.
-	if burn_dps > 0.0:
-		hp -= burn_dps * delta
-
-		if hp <= 0.0:
-			_start_die()
-			return
 
 	if _attacking:
 		_process_wall_attack(delta)
@@ -393,12 +383,14 @@ func _process_wall_attack(delta: float) -> void:
 
 ## Урон по пулам: amp→AP, mhp→MP, dhp→HP.
 ## HP получает урон только если AP<=0 и MP<=0 (сначала все защиты).
+## direct_hp — прямой урон по HP (игнор AP/MP), из mage_magic_hp.
 func take_damage(
 	dhp: float = 0.0,
 	mhp: float = 0.0,
 	amp: float = 0.0,
 	impact_direction: Vector2 = Vector2.ZERO,
-	is_crit: bool = false
+	is_crit: bool = false,
+	direct_hp: float = 0.0
 ) -> void:
 	if not _alive or _dying:
 		return
@@ -407,7 +399,7 @@ func take_damage(
 		_show_crit_popup()
 
 	#var total := maxf(dhp, 0.0) + maxf(mhp, 0.0) + maxf(amp, 0.0)
-	var total := maxf(maxf(dhp, 0.0), maxf(maxf(mhp, 0.0), maxf(amp, 0.0)))
+	var total := maxf(maxf(dhp, 0.0), maxf(maxf(mhp, 0.0), maxf(maxf(amp, 0.0), maxf(direct_hp, 0.0))))
 	if total > 0.0:
 		var dir := impact_direction
 		if dir.length_squared() < 0.0001:
@@ -425,6 +417,9 @@ func take_damage(
 	# 3) HP — только когда обе защиты сняты
 	if dhp > 0.0 and ap <= 0.0 and mp <= 0.0:
 		hp -= dhp
+	# 4) прямой урон по HP (игнор защит) — mage_magic_hp
+	if direct_hp > 0.0:
+		hp -= direct_hp
 
 	if hp <= 0.0:
 		_start_die()
@@ -451,13 +446,6 @@ func _show_crit_popup() -> void:
 	tween.tween_property(label, "modulate:a", 0.0, 0.65).set_trans(Tween.TRANS_LINEAR)
 	tween.set_parallel(false)
 	tween.tween_callback(label.queue_free)
-	
-## Накладывает горение. Сохраняется только самый сильный эффект.
-func apply_burn(value: float) -> void:
-	if not _alive or _dying or value <= 0.0:
-		return
-
-	burn_dps = maxf(burn_dps, value)
 
 
 func _start_die() -> void:

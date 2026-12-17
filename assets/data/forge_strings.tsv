@@ -5,3 +5,5 @@ archer_armor_break	Бронебойность	Armor Break	Атака по бро
 archer_accuracy	Меткость	Accuracy	Меткость увеличивается на XX%	Accuracy increases by XX%
 archer_double_shot	Двойной выстрел	Double Shot	Залп по двум целям сразу	Volley at two targets at once
 archer_dot	Горящие стрелы	Burning Arrows	Периодический урон горением	Periodic burn damage
+cannon_aoe	Урон по площади	Area Damage	Радиус взрыва увеличивается в 1,5 раза	Explosion radius increases by 1.5x
+mage_magic_hp	Магический урон по HP	Magic to HP	Магический урон игнорирует защиту и бьёт по HP с множителем x2	Magic damage ignores defenses and hits HP at x2

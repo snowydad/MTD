@@ -267,30 +267,7 @@ static func _load_forge() -> void:
 	else:
 		push_warning("GameData: нет " + FORGE_UPGRADES_PATH)
 
-	## 2) строки из forge_strings.tsv
-	if FileAccess.file_exists(FORGE_STRINGS_PATH):
-		var fs := FileAccess.open(FORGE_STRINGS_PATH, FileAccess.READ)
-		if fs != null:
-			fs.get_line()
-			while not fs.eof_reached():
-				var line := fs.get_line().strip_edges()
-				if line.is_empty() or line.begins_with("#"):
-					continue
-				var c := line.split("\t")
-				if c.size() < 2:
-					continue
-				var id := c[0].strip_edges()
-				if not _forge.has(id):
-					continue
-				var e: Dictionary = _forge[id]
-				e["name_ru"] = c[1].strip_edges() if c.size() > 1 else id
-				e["name_en"] = c[2].strip_edges() if c.size() > 2 else e["name_ru"]
-				e["desc_ru"] = c[3].strip_edges() if c.size() > 3 else ""
-				e["desc_en"] = c[4].strip_edges() if c.size() > 4 else e["desc_ru"]
-				e["label"] = e["name_en"]
-			fs.close()
-
-	## 3) порядок из forge_order.tsv (источник истины для порядка и категорий)
+	## 2) порядок из forge_order.tsv (источник истины для порядка и категорий)
 	if FileAccess.file_exists(FORGE_ORDER_PATH):
 		var fo := FileAccess.open(FORGE_ORDER_PATH, FileAccess.READ)
 		if fo != null:
@@ -341,9 +318,44 @@ static func _load_forge() -> void:
 				_forge_by_category[cat] = []
 			_forge_by_category[cat].append(id)
 
+	## 3) строки из forge_strings.tsv — ПОСЛЕ order, чтобы все id получили name/desc
+	_apply_forge_strings()
+
 	## 4) игровые параметры апгрейдов: units/<id>.json (свободный JSON, формат A)
 	_load_forge_params()
 	print("GameData: forge ", _forge_order, " by_cat ", _forge_by_category.keys(), " unit_open ", _unit_open)
+
+
+static func _apply_forge_strings() -> void:
+	## name_ru/en + desc_ru/en из forge_strings.tsv.
+	if not FileAccess.file_exists(FORGE_STRINGS_PATH):
+		push_warning("GameData: нет " + FORGE_STRINGS_PATH)
+		return
+	var fs := FileAccess.open(FORGE_STRINGS_PATH, FileAccess.READ)
+	if fs == null:
+		return
+	fs.get_line()  # header
+	var applied := 0
+	while not fs.eof_reached():
+		var line := fs.get_line().strip_edges()
+		if line.is_empty() or line.begins_with("#"):
+			continue
+		var c := line.split("\t")
+		if c.size() < 2:
+			continue
+		var id := c[0].strip_edges()
+		if not _forge.has(id):
+			push_warning("GameData: forge_strings id не найден в upgrades/order: " + id)
+			continue
+		var e: Dictionary = _forge[id]
+		e["name_ru"] = c[1].strip_edges() if c.size() > 1 else id
+		e["name_en"] = c[2].strip_edges() if c.size() > 2 else e["name_ru"]
+		e["desc_ru"] = c[3].strip_edges() if c.size() > 3 else ""
+		e["desc_en"] = c[4].strip_edges() if c.size() > 4 else e["desc_ru"]
+		e["label"] = e["name_en"]
+		applied += 1
+	fs.close()
+	print("GameData: forge_strings applied ", applied)
 
 
 static func _load_forge_params() -> void:
