@@ -218,23 +218,21 @@ func _detach_trail() -> void:
 	if trail == null:
 		return
 
-	# Запоминаем мировую позицию эмиттера
-	var trail_pos := trail.global_position
-
-	# Переносим эмиттер в корень текущей сцены
 	var particles := trail
-	trail.emitting = false
-	remove_child(particles)
-	get_tree().current_scene.add_child(particles)
+	var parent := get_tree().current_scene
+	if parent == null:
+		parent = get_parent()
+	if parent == null:
+		return
 
-	# Сохраняем мировую позицию
-	particles.global_position = trail_pos
-	particles.rotation = 0.0
+	# Подключаем удаление до остановки эмиссии:
+	# finished сработает, когда последние частицы закончат Lifetime.
+	if not particles.finished.is_connected(particles.queue_free):
+		particles.finished.connect(particles.queue_free, CONNECT_ONE_SHOT)
+
+	# local_coords = false: уже выпущенные частицы находятся в мировых
+	# координатах и после отделения не должны следовать за бомбой.
+	particles.reparent(parent, true)
 	particles.top_level = true
-
-	# Возобновляем эмиссию не нужно:
-	# оставшиеся частицы доживут самостоятельно
-	particles.emitting = false
-
-	# Удаляем эмиттер после окончания частиц
-	particles.finished.connect(particles.queue_free)		
+	particles.global_rotation = 0.0
+	particles.emitting = false		
