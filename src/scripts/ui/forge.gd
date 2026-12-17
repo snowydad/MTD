@@ -173,8 +173,8 @@ func _build_categories() -> void:
 		var node: CanvasItem = kids[i] as CanvasItem
 		if node == null:
 			continue
-		if key in ["archer", "mage", "cannon"] and pd and _bw_mat:
-			if GameData.is_unit_open(key, meta_lv):
+		if pd and _bw_mat:
+			if meta_lv >= GameData.forge_category_open_level(key):
 				node.material = null
 			else:
 				node.material = _bw_mat
@@ -334,15 +334,9 @@ func _slot_state(id: String) -> String:
 	if owned:
 		return "purchased"
 
-	## 1) Юнит категории ещё не открыт.
-	var u: Dictionary = GameData.forge_upgrade(id)
-	var cat := str(u.get("category", ""))
-	if cat in ["archer", "mage", "cannon"]:
-		var meta_lv := 1
-		if pd:
-			meta_lv = int(pd.max_unlocked_level)
-		if not GameData.is_unit_open(cat, meta_lv):
-			return "locked"
+	## 1) Апгрейд ещё не открыт по open_level из forge_upgrades_new.tsv.
+	if pd and not pd.forge_is_unlocked(id):
+		return "locked"
 
 	## 2) Sequential: предыдущий в колонке не куплен.
 	var prev := GameData.forge_previous_in_category(id)
