@@ -366,17 +366,17 @@ grow_vertical = 0
 value = 100.0
 show_percentage = false
 
-[node name="TowerHPLabel" type="Label" parent="UI/HUD/TowerHP" unique_id=817289219]
+[node name="TowerHPLabel" type="Label" parent="UI/HUD" unique_id=817289219]
 layout_mode = 1
 anchors_preset = 7
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -287.0
-offset_top = -44.0
-offset_right = 273.0
-offset_bottom = 6.0
+offset_left = -240.5
+offset_top = -78.0
+offset_right = 319.5
+offset_bottom = -26.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
