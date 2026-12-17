@@ -244,9 +244,15 @@ func _on_enemy_reached_wall(enemy: Node2D) -> void:
 func _on_enemy_wall_hit(enemy: Enemy, dmg: float) -> void:
 	if _game_over or enemy == null:
 		return
-	tower_hp = maxf(tower_hp - dmg, 0.0)
+	## Buy-once апгрейд стены: входящий урон ×0.75.
+	var incoming_damage := dmg
+	var pd := _progress()
+	if pd != null and pd.has_method("forge_rank") and int(pd.forge_rank("wall_damage_reduction")) > 0:
+		var params := GameData.forge_params("wall_damage_reduction")
+		incoming_damage *= float(params.get("damage_multiplier", 1.0))
+	tower_hp = maxf(tower_hp - incoming_damage, 0.0)
 	_update_hp_bar()
-	print("Стена получила ", dmg, " урона. HP: ", tower_hp, "/", tower_max_hp)
+	print("Стена получила ", incoming_damage, " урона. HP: ", tower_hp, "/", tower_max_hp)
 	if tower_hp <= 0.0:
 		_on_tower_destroyed()
 
