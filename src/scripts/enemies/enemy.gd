@@ -50,6 +50,8 @@ extends Node2D
 var hp: float = 30.0
 var ap: float = 0.0
 var mp: float = 0.0
+## DPS горения. Эффект действует до смерти врага.
+var burn_dps: float = 0.0
 var _wall_y: float = 0.0  # из Main через setup
 var _stop_y: float = 0.0  # wall_y - wall_attack
 var _field_x_min: float = 35.0
@@ -133,6 +135,7 @@ func setup(spawn_pos: Vector2, wall_y: float, x_min: float = 35.0, x_max: float 
 	hp = max_hp
 	ap = max_ap
 	mp = max_mp
+	burn_dps = 0.0
 	_alive = true
 	_dying = false
 	_attacking = false
@@ -161,6 +164,13 @@ func _process(delta: float) -> void:
 		return
 	if not _alive:
 		return
+	# Горение действует независимо от движения, заморозки и атаки стены.
+	if burn_dps > 0.0:
+		hp -= burn_dps * delta
+
+		if hp <= 0.0:
+			_start_die()
+			return
 
 	if _attacking:
 		_process_wall_attack(delta)
@@ -441,6 +451,13 @@ func _show_crit_popup() -> void:
 	tween.tween_property(label, "modulate:a", 0.0, 0.65).set_trans(Tween.TRANS_LINEAR)
 	tween.set_parallel(false)
 	tween.tween_callback(label.queue_free)
+	
+## Накладывает горение. Сохраняется только самый сильный эффект.
+func apply_burn(value: float) -> void:
+	if not _alive or _dying or value <= 0.0:
+		return
+
+	burn_dps = maxf(burn_dps, value)
 
 
 func _start_die() -> void:

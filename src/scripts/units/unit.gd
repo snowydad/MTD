@@ -5,11 +5,6 @@ extends Node2D
 const Z_UNITS := 40
 const Z_UNIT_JUMP := 45
 
-## Базовый юнит на стене.
-## Статы из assets/data/units/<unit>.json. После приземления ищет врагов и стреляет.
-## Мерж: 3 одинаковых → 1 следующего уровня.
-## Spine: idle loop; attack one-shot с задержкой вылета снаряда (attack_moment).
-
 enum UnitType { ARCHER, MAGE, CANNON }
 
 signal landed(unit: Unit)
@@ -25,15 +20,19 @@ var attack_range: float = 300.0
 var splash_radius: float = 0.0
 var accuracy: float = 1.0
 
-## Параметры критического удара лучника из archer_crit.json.
+## Параметры критического удара лучника.
 var crit_chance: float = 0.0
 var crit_multiplier: float = 1.0
 
-## Бронебойность: множитель amp из archer_armor_break.json.
+## Бронебойность: множитель amp.
 var armor_break_amp_mul: float = 1.0
 
 ## Куплена ли способность двойного выстрела.
 var double_shot_enabled: bool = false
+
+## Куплено ли горение стрел.
+var dot_enabled: bool = false
+var burn_multiplier: float = 0.0
 
 var slot_index: int = -1
 var target_global: Vector2 = Vector2.ZERO
@@ -46,9 +45,7 @@ var target_global: Vector2 = Vector2.ZERO
 @export_group("Combat")
 @export var projectile_scene: PackedScene
 @export var arrow_flight_time: float = 0.45
-## Точка вылета снаряда относительно unit.
 @export var muzzle_offset: Vector2 = Vector2(0, -40)
-## Секунды от начала attack до появления снаряда.
 @export var attack_moment: float = 0.0
 
 @export_group("Spine")
@@ -62,14 +59,12 @@ var _flight_max: float = 0.0
 var _landed: bool = false
 var _attack_cd: float = 0.0
 
-## Идёт цикл атаки; снаряд ждёт attack_moment.
 var _attacking: bool = false
 var _attack_timer: float = 0.0
 var _shot_done: bool = false
 var _attack_anim_finished: bool = false
 var _pending_target: Enemy = null
 
-## Занят мержем.
 var merge_locked: bool = false
 var is_merging: bool = false
 
@@ -137,18 +132,17 @@ func _apply_stats() -> void:
 	splash_radius = float(base.get("splash_radius", 0.0))
 	accuracy = 1.0
 
-	# По умолчанию способности выключены.
 	crit_chance = 0.0
 	crit_multiplier = 1.0
 	armor_break_amp_mul = 1.0
 	double_shot_enabled = false
+	dot_enabled = false
+	burn_multiplier = 0.0
 
 	var forge_accuracy_mul := 1.0
-
 	var pd := _progress()
 
 	if unit_type == UnitType.ARCHER and pd != null and pd.has_method("forge_rank"):
-
 		if int(pd.forge_rank("archer_crit")) > 0:
 			var crit_params: Dictionary = GameData.forge_params("archer_crit")
 			crit_chance = clampf(float(crit_params.get("chance", 0.0)), 0.0, 1.0)
@@ -168,15 +162,18 @@ func _apply_stats() -> void:
 			var dhp_mul := maxf(float(dmg_params.get("dhp_multiplier", 1.0)), 1.0)
 			dhp *= dhp_mul
 
-		# Двойной выстрел.
 		double_shot_enabled = int(pd.forge_rank("archer_double_shot")) > 0
+
+		if int(pd.forge_rank("archer_dot")) > 0:
+			var dot_params: Dictionary = GameData.forge_params("archer_dot")
+			burn_multiplier = maxf(float(dot_params.get("burn_multiplier", 0.5)), 0.0)
+			dot_enabled = burn_multiplier > 0.0
 
 	if pd != null and pd.has_method("unit_forge_multipliers"):
 		var fm: Dictionary = pd.unit_forge_multipliers(_type_key())
 		attack_range *= float(fm.get("range", 1.0))
 		attack_speed *= float(fm.get("fire_rate", 1.0))
 
-	# Боевые перки волны (main).
 	var tree := get_tree()
 	if tree == null:
 		accuracy *= forge_accuracy_mul
@@ -343,19 +340,13 @@ func _release_shot() -> void:
 
 	_shot_done = true
 
-	# Двойной выстрел: в момент выпуска заново выбираем
-	# две ближайшие живые цели в радиусе атаки.
 	if unit_type == UnitType.ARCHER and double_shot_enabled:
 		var targets := _find_targets(2)
-
 		for target in targets:
 			_fire_at(target)
-
 		return
 
-	# Обычный выстрел — прежнее поведение.
 	var target := _pending_target
-
 	if target == null or not is_instance_valid(target) or not target._alive:
 		return
 
@@ -384,12 +375,10 @@ func _find_target() -> Enemy:
 
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var e := node as Enemy
-
 		if e == null or not e._alive:
 			continue
 
 		var d := global_position.distance_to(e.global_position)
-
 		if d <= best_d:
 			best_d = d
 			best = e
@@ -397,9 +386,6 @@ func _find_target() -> Enemy:
 	return best
 
 
-## Возвращает до max_targets ближайших живых врагов
-## в пределах attack_range.
-## Один враг не может попасть в результат дважды.
 func _find_targets(max_targets: int) -> Array[Enemy]:
 	var result: Array[Enemy] = []
 	var excluded: Dictionary = {}
@@ -411,17 +397,14 @@ func _find_targets(max_targets: int) -> Array[Enemy]:
 
 		for node in get_tree().get_nodes_in_group("enemies"):
 			var e := node as Enemy
-
 			if e == null or not e._alive:
 				continue
 
 			var instance_id := e.get_instance_id()
-
 			if excluded.has(instance_id):
 				continue
 
 			var d_squared := global_position.distance_squared_to(e.global_position)
-
 			if d_squared <= best_d_squared:
 				best_d_squared = d_squared
 				best = e
@@ -441,7 +424,6 @@ func _fire_at(target: Enemy) -> void:
 		return
 
 	var proj = projectile_scene.instantiate()
-
 	var parent := get_parent()
 
 	while parent and parent.name != "World":
@@ -458,7 +440,20 @@ func _fire_at(target: Enemy) -> void:
 		UnitType.ARCHER:
 			var is_crit := crit_chance > 0.0 and randf() < crit_chance
 			var shot_dhp := dhp * crit_multiplier if is_crit else dhp
-			proj.launch(from, target, shot_dhp, mhp, amp, accuracy, arrow_flight_time, splash_radius, is_crit)
+			var burn_dps := dhp * burn_multiplier if dot_enabled else 0.0
+
+			proj.launch(
+				from,
+				target,
+				shot_dhp,
+				mhp,
+				amp,
+				accuracy,
+				arrow_flight_time,
+				splash_radius,
+				is_crit,
+				burn_dps
+			)
 
 		UnitType.MAGE:
 			proj.launch(from, target, dhp, mhp, amp, accuracy, level)
@@ -494,7 +489,6 @@ func _play_spine_animation(animation_name: String, loop: bool) -> void:
 
 func _progress() -> Node:
 	var tree := get_tree()
-
 	if tree == null:
 		return null
 
