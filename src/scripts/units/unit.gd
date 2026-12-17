@@ -171,11 +171,14 @@ func _apply_stats() -> void:
 			var splash_mul := maxf(float(aoe_params.get("splash_multiplier", 1.0)), 1.0)
 			splash_radius *= splash_mul
 
-	# Маг: магический урон → HP с множителем, игнор AP/MP (mage_magic_hp).
+	# Маг: удвоенный dhp наносится напрямую по HP, без AP/MP (mage_magic_hp).
 	if unit_type == UnitType.MAGE and pd != null and pd.has_method("forge_rank"):
 		if int(pd.forge_rank("mage_magic_hp")) > 0:
 			var mh_params: Dictionary = GameData.forge_params("mage_magic_hp")
 			magic_hp_mul = maxf(float(mh_params.get("hp_multiplier", 2.0)), 1.0)
+			dhp *= magic_hp_mul
+			mhp = 0.0
+			amp = 0.0
 
 	if pd != null and pd.has_method("unit_forge_multipliers"):
 		var fm: Dictionary = pd.unit_forge_multipliers(_type_key())
@@ -392,16 +395,19 @@ func _fire_at(target: Enemy) -> void:
 			var shot_dhp := dhp * crit_multiplier if is_crit else dhp
 			proj.launch(from, target, shot_dhp, mhp, amp, accuracy, arrow_flight_time, splash_radius, is_crit)
 		UnitType.MAGE:
-			# С апгрейдом mage_magic_hp: mhp → прямой урон по HP * mul (игнор AP/MP).
+			# С mage_magic_hp весь удвоенный dhp идёт напрямую в HP, минуя AP/MP.
 			var shot_dhp := dhp
 			var shot_mhp := mhp
+			var shot_amp := amp
 			var shot_direct := 0.0
 			if magic_hp_mul > 0.0:
-				shot_direct = mhp * magic_hp_mul
+				shot_dhp = 0.0
 				shot_mhp = 0.0
+				shot_amp = 0.0
+				shot_direct = dhp
 			if proj.has_method("launch"):
 				# fireball.launch(..., direct_hp) — 8-й аргумент опционален.
-				proj.launch(from, target, shot_dhp, shot_mhp, amp, accuracy, level, shot_direct)
+				proj.launch(from, target, shot_dhp, shot_mhp, shot_amp, accuracy, level, shot_direct)
 		UnitType.CANNON:
 			proj.launch(from, target, dhp, mhp, amp, accuracy, level, splash_radius)
 		_:
