@@ -7,3 +7,4 @@ archer_double_shot	Двойной выстрел	Double Shot	Залп по дв�
 archer_dot	Горящие стрелы	Burning Arrows	Периодический урон горением	Periodic burn damage
 cannon_aoe	Урон по площади	Area Damage	Радиус взрыва увеличивается в 1,5 раза	Explosion radius increases by 1.5x
 mage_magic_hp	Магический урон по HP	Magic to HP	Магический урон игнорирует защиту и бьёт по HP с множителем x2	Magic damage ignores defenses and hits HP at x2
+wall_damage_reduction	Укрепление стены	Wall Reinforcement	Входящий урон по стене уменьшается на 25%	Incoming damage to the wall is reduced by 25%
