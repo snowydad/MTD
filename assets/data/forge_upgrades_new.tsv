@@ -1,10 +1,10 @@
-id	category	cost	icon
-archer_damage	archer	50	archer_damage
-archer_crit	archer	50	archer_crit
-archer_armor_break	archer	50	archer_armor_break
-archer_accuracy	archer	50	archer_accuracy
-archer_double_shot	archer	50	archer_double_shot
-archer_dot	archer	50	archer_dot
-cannon_aoe	cannon	50	cannon_aoe
-mage_magic_hp	mage	50	mage_magic_hp
-wall_damage_reduction	wall	50	wall_damage_reduction
+id	category	cost	icon	open_level
+archer_damage	archer	50	archer_damage	1
+archer_crit	archer	50	archer_crit	1
+archer_armor_break	archer	50	archer_armor_break	1
+archer_accuracy	archer	50	archer_accuracy	1
+archer_double_shot	archer	50	archer_double_shot	1
+archer_dot	archer	50	archer_dot	1
+cannon_aoe	cannon	50	cannon_aoe	3
+mage_magic_hp	mage	50	mage_magic_hp	2
+wall_damage_reduction	wall	50	wall_damage_reduction	1
