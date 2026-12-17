@@ -14,6 +14,7 @@ const Z_PROJECTILE := 25
 var dhp: float = 0.0
 var mhp: float = 0.0
 var amp: float = 0.0
+var direct_hp: float = 0.0
 var accuracy: float = 1.0
 var level: int = 1
 var _target: Enemy = null
@@ -29,13 +30,14 @@ var _alive: bool = true
 @onready var sprite: Sprite2D = $Sprite2D
 
 
-func launch(from_global: Vector2, target: Enemy, p_dhp: float = 0.0, p_mhp: float = 0.0, p_amp: float = 0.0, acc: float = 1.0, lvl: int = 1) -> void:
+func launch(from_global: Vector2, target: Enemy, p_dhp: float = 0.0, p_mhp: float = 0.0, p_amp: float = 0.0, acc: float = 1.0, lvl: int = 1, p_direct_hp: float = 0.0) -> void:
 	global_position = from_global
 	_from = from_global
 	_prev = from_global
 	dhp = p_dhp
 	mhp = p_mhp
 	amp = p_amp
+	direct_hp = p_direct_hp
 	accuracy = maxf(acc, 0.05)
 	level = lvl
 	_target = target
@@ -121,14 +123,14 @@ func _process(delta: float) -> void:
 func _try_hit() -> bool:
 	if is_instance_valid(_target) and _target._alive:
 		if global_position.distance_to(_target.global_position) <= hit_radius:
-			_target.take_damage(dhp, mhp, amp, _last_dir)
+			_target.take_damage(dhp, mhp, amp, _last_dir, false, direct_hp)
 			if _target.has_method("apply_freeze"):
 				_target.apply_freeze(float(level))
 			return true
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var e := node as Enemy
 		if e and e._alive and global_position.distance_to(e.global_position) <= hit_radius:
-			e.take_damage(dhp, mhp, amp, _last_dir)
+			e.take_damage(dhp, mhp, amp, _last_dir, false, direct_hp)
 			e.apply_freeze(float(level))
 			return true
 	return false
