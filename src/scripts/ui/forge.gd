@@ -25,15 +25,20 @@ var upgrade_title: Label
 var upgrade_desc: Label
 var upgrade_btn: TextureButton
 var upgrade_btn_label: Label
+var upgrade_btn_gem: TextureRect
 
 var _slots: Dictionary = {}
 var _selected_id: String = ""
 var _bw_mat: ShaderMaterial
 var _tex_cache: Dictionary = {}
 var _built: bool = false
+var _gem_tex: Texture2D
 
 
 func _ready() -> void:
+	# Подхватить свежие TSV/JSON (иначе _loaded кэш держит старые id без строк).
+	GameData.reload()
+
 	_resolve_nodes()
 	_setup_bw_material()
 
@@ -50,7 +55,9 @@ func _ready() -> void:
 
 	var pd := _pd()
 	if pd != null:
-		if pd.has_signal("gold_changed"):
+		if pd.has_signal("gems_changed"):
+			pd.gems_changed.connect(func(_v): _refresh_visuals())
+		elif pd.has_signal("gold_changed"):
 			pd.gold_changed.connect(func(_v): _refresh_visuals())
 		if pd.has_signal("forge_changed"):
 			pd.forge_changed.connect(_refresh_visuals)
@@ -78,8 +85,10 @@ func _resolve_nodes() -> void:
 	if upgrade_btn == null:
 		upgrade_btn = get_node_or_null("%UpgradeBtn") as TextureButton
 	upgrade_btn_label = null
+	upgrade_btn_gem = null
 	if upgrade_btn:
 		upgrade_btn_label = upgrade_btn.get_node_or_null("UpgradeBtnLabel") as Label
+		_ensure_upgrade_btn_gem()
 
 
 func _find_tex(name: String) -> TextureRect:
@@ -173,8 +182,8 @@ func _build_categories() -> void:
 		var node: CanvasItem = kids[i] as CanvasItem
 		if node == null:
 			continue
-		if pd and _bw_mat:
-			if meta_lv >= GameData.forge_category_open_level(key):
+		if key in ["archer", "mage", "cannon"] and pd and _bw_mat:
+			if GameData.is_unit_open(key, meta_lv):
 				node.material = null
 			else:
 				node.material = _bw_mat
@@ -259,15 +268,35 @@ func _make_slot(id: String) -> Control:
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(icon)
 
+	## Цена: gem icon + число.
+	var cost_row := HBoxContainer.new()
+	cost_row.name = "CostRow"
+	cost_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	cost_row.add_theme_constant_override("separation", 4)
+	cost_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var cost_gem := TextureRect.new()
+	cost_gem.name = "CostGem"
+	cost_gem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cost_gem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	cost_gem.custom_minimum_size = Vector2(28, 28)
+	cost_gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var gt := _gem_texture()
+	if gt:
+		cost_gem.texture = gt
+	cost_row.add_child(cost_gem)
+
 	var cost_label := Label.new()
 	cost_label.name = "Cost"
 	cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cost_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cost_label.add_theme_font_size_override("font_size", 28)
-	cost_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.25, 1))
+	cost_label.add_theme_color_override("font_color", Color(0.55, 0.9, 1.0, 1))
 	cost_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
 	cost_label.add_theme_constant_override("outline_size", 6)
 	cost_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(cost_label)
+	cost_row.add_child(cost_label)
+	root.add_child(cost_row)
 
 	var btn := Button.new()
 	btn.flat = true
@@ -275,12 +304,56 @@ func _make_slot(id: String) -> Control:
 	btn.pressed.connect(_on_slot_pressed.bind(id))
 	root.add_child(btn)
 
-	_slots[id] = {"root": root, "icon": icon, "glow": glow, "cost": cost_label}
+	_slots[id] = {
+		"root": root,
+		"icon": icon,
+		"glow": glow,
+		"cost": cost_label,
+		"cost_row": cost_row,
+		"cost_gem": cost_gem,
+	}
 	_apply_slot_visual(id)
 	return root
 
 
-func _layout_slot_1to1(root: Control, icon: TextureRect, glow: TextureRect, cost_label: Label) -> void:
+func _gem_texture() -> Texture2D:
+	if _gem_tex == null:
+		_gem_tex = _tex(UI_DIR + "gem.png")
+	return _gem_tex
+
+
+func _ensure_upgrade_btn_gem() -> void:
+	if upgrade_btn == null:
+		return
+	upgrade_btn_gem = upgrade_btn.get_node_or_null("UpgradeBtnGem") as TextureRect
+	if upgrade_btn_gem != null:
+		return
+	upgrade_btn_gem = TextureRect.new()
+	upgrade_btn_gem.name = "UpgradeBtnGem"
+	upgrade_btn_gem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	upgrade_btn_gem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	upgrade_btn_gem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	upgrade_btn_gem.visible = false
+	var gt := _gem_texture()
+	if gt:
+		upgrade_btn_gem.texture = gt
+	upgrade_btn.add_child(upgrade_btn_gem)
+	## Слева от текста: фиксируем позицию при показе стоимости.
+	upgrade_btn_gem.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	upgrade_btn_gem.offset_left = 36
+	upgrade_btn_gem.offset_top = -22
+	upgrade_btn_gem.offset_right = 80
+	upgrade_btn_gem.offset_bottom = 22
+
+
+func _set_upgrade_btn_cost(cost: int, show_gem: bool) -> void:
+	if upgrade_btn_label:
+		upgrade_btn_label.text = str(cost) if cost > 0 else "Upgrade"
+	if upgrade_btn_gem:
+		upgrade_btn_gem.visible = show_gem and cost > 0
+
+
+func _layout_slot_1to1(root: Control, icon: TextureRect, glow: TextureRect, cost_row: Control) -> void:
 	## Центрирует иконку/glow в native size, root = max(icon, glow).
 	var icon_s := Vector2(SLOT_SIZE)
 	if icon.texture:
@@ -295,9 +368,9 @@ func _layout_slot_1to1(root: Control, icon: TextureRect, glow: TextureRect, cost
 	root.size = cell
 	icon.position = (cell - icon_s) * 0.5
 	glow.position = (cell - glow_s) * 0.5
-	## Цена под иконкой.
-	cost_label.position = Vector2(0, cell.y - 4)
-	cost_label.size = Vector2(cell.x, 36)
+	## Цена (gem + число) под иконкой.
+	cost_row.position = Vector2(0, cell.y - 4)
+	cost_row.size = Vector2(cell.x, 36)
 
 
 func _icon_paths(id: String, use_locked_tex: bool) -> PackedStringArray:
@@ -334,9 +407,15 @@ func _slot_state(id: String) -> String:
 	if owned:
 		return "purchased"
 
-	## 1) Апгрейд ещё не открыт по open_level из forge_upgrades_new.tsv.
-	if pd and not pd.forge_is_unlocked(id):
-		return "locked"
+	## 1) Юнит категории ещё не открыт.
+	var u: Dictionary = GameData.forge_upgrade(id)
+	var cat := str(u.get("category", ""))
+	if cat in ["archer", "mage", "cannon"]:
+		var meta_lv := 1
+		if pd:
+			meta_lv = int(pd.max_unlocked_level)
+		if not GameData.is_unit_open(cat, meta_lv):
+			return "locked"
 
 	## 2) Sequential: предыдущий в колонке не куплен.
 	var prev := GameData.forge_previous_in_category(id)
@@ -370,26 +449,39 @@ func _apply_slot_visual(id: String) -> void:
 	if pd and pd.has_method("forge_next_cost"):
 		cost = int(pd.forge_next_cost(id))
 
+	var cost_row: Control = slot.get("cost_row", cost_label) as Control
+	var cost_gem: TextureRect = slot.get("cost_gem", null) as TextureRect
+
 	match state:
 		"locked":
 			icon.texture = _load_first_tex(_icon_paths(id, true))
 			icon.material = null
 			cost_label.text = ""
+			if cost_row:
+				cost_row.visible = false
 		"available":
 			icon.texture = _load_first_tex(_icon_paths(id, false))
 			icon.material = _bw_mat
 			cost_label.text = str(cost) if cost > 0 else ""
+			if cost_row:
+				cost_row.visible = cost > 0
+			if cost_gem:
+				cost_gem.visible = cost > 0
 		"purchased":
 			icon.texture = _load_first_tex(_icon_paths(id, false))
 			icon.material = null
 			cost_label.text = ""
+			if cost_row:
+				cost_row.visible = false
 		_:
 			icon.texture = _load_first_tex(_icon_paths(id, true))
 			icon.material = null
 			cost_label.text = ""
+			if cost_row:
+				cost_row.visible = false
 
 	glow.visible = (_selected_id == id)
-	_layout_slot_1to1(slot["root"] as Control, icon, glow, cost_label)
+	_layout_slot_1to1(slot["root"] as Control, icon, glow, cost_row if cost_row else cost_label)
 
 func _clear_selection() -> void:
 	_selected_id = ""
@@ -403,6 +495,8 @@ func _clear_selection() -> void:
 		upgrade_btn.material = _bw_mat
 	if upgrade_btn_label:
 		upgrade_btn_label.text = "Upgrade"
+	if upgrade_btn_gem:
+		upgrade_btn_gem.visible = false
 	for id in _slots.keys():
 		(_slots[id]["glow"] as TextureRect).visible = false
 
@@ -448,21 +542,23 @@ func _update_bottom_panel() -> void:
 		upgrade_btn.material = _bw_mat
 		if upgrade_btn_label:
 			upgrade_btn_label.text = "Куплено" if lang == "ru" else "Owned"
+		if upgrade_btn_gem:
+			upgrade_btn_gem.visible = false
 	elif not unlocked:
 		upgrade_btn.disabled = true
 		upgrade_btn.material = _bw_mat
 		if upgrade_btn_label:
 			upgrade_btn_label.text = "Locked"
+		if upgrade_btn_gem:
+			upgrade_btn_gem.visible = false
 	elif not can:
 		upgrade_btn.disabled = true
 		upgrade_btn.material = _bw_mat
-		if upgrade_btn_label:
-			upgrade_btn_label.text = str(cost)
+		_set_upgrade_btn_cost(cost, true)
 	else:
 		upgrade_btn.disabled = false
 		upgrade_btn.material = null
-		if upgrade_btn_label:
-			upgrade_btn_label.text = str(cost) if cost > 0 else "Upgrade"
+		_set_upgrade_btn_cost(cost, cost > 0)
 
 
 func _on_upgrade_pressed() -> void:

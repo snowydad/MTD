@@ -3,9 +3,12 @@ extends Control
 const META := "res://src/scenes/ui/meta_map.tscn"
 
 const PACKS := [
-	{"title": "Gold 50", "gold": 50},
-	{"title": "Gold 200", "gold": 200},
-	{"title": "Gold 1000", "gold": 1000},
+	{"title": "Gold 50", "gold": 50, "gems": 0},
+	{"title": "Gold 200", "gold": 200, "gems": 0},
+	{"title": "Gold 1000", "gold": 1000, "gems": 0},
+	{"title": "Gems 10", "gold": 0, "gems": 10},
+	{"title": "Gems 50", "gold": 0, "gems": 50},
+	{"title": "Gems 100", "gold": 0, "gems": 100},
 ]
 
 @onready var list: VBoxContainer = $Safe/Scroll/List
@@ -19,9 +22,14 @@ func _ready() -> void:
 		b.custom_minimum_size = Vector2(0, 80)
 		b.add_theme_font_size_override("font_size", 42)
 		b.text = "%s  (cheat)" % pack["title"]
-		var amount: int = int(pack["gold"])
+		var gold_amt: int = int(pack.get("gold", 0))
+		var gems_amt: int = int(pack.get("gems", 0))
 		b.pressed.connect(func():
-			ProgressData.add_gold(amount)
-			print("Shop cheat +", amount, " gold=", ProgressData.gold)
+			if gold_amt > 0:
+				ProgressData.add_gold(gold_amt)
+				print("Shop cheat +", gold_amt, " gold=", ProgressData.gold)
+			if gems_amt > 0:
+				ProgressData.add_gems(gems_amt)
+				print("Shop cheat +", gems_amt, " gems=", ProgressData.gems)
 		)
 		list.add_child(b)

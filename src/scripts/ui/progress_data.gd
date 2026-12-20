@@ -5,6 +5,8 @@ extends Node
 const SAVE_PATH := "user://mtd_progress.cfg"
 
 var gold: int = 0
+## Мета-валюта кузницы (Forge).
+var gems: int = 0
 ## Максимальный открытый номер уровня (1 = только первый).
 var max_unlocked_level: int = 1
 var selected_level: int = 1
@@ -17,6 +19,7 @@ var player_id: String = ""
 var forge_ranks: Dictionary = {}
 
 signal gold_changed(value: int)
+signal gems_changed(value: int)
 signal progress_changed
 signal forge_changed
 
@@ -70,8 +73,31 @@ func set_gold(value: int) -> void:
 	save()
 
 
+func add_gems(amount: int) -> void:
+	gems = maxi(0, gems + amount)
+	gems_changed.emit(gems)
+	save()
+
+
+func set_gems(value: int) -> void:
+	gems = maxi(0, value)
+	gems_changed.emit(gems)
+	save()
+
+
+## Заготовка под награду гемов за прохождение уровня (баланс — отдельно).
+func grant_level_clear_gems(amount: int) -> void:
+	if amount == 0:
+		return
+	add_gems(amount)
+
+
 func forge_rank(id: String) -> int:
 	return int(forge_ranks.get(id, 0))
+
+
+func forge_is_owned(id: String) -> bool:
+	return forge_rank(id) >= 1
 
 
 func forge_is_unlocked(id: String) -> bool:
@@ -99,17 +125,17 @@ func can_buy_forge(id: String) -> bool:
 		return false
 	if forge_is_maxed(id):
 		return false
-	return gold >= forge_next_cost(id)
+	return gems >= forge_next_cost(id)
 
 
-## Покупка следующего ранга. true если успешно.
+## Покупка следующего ранга за гемы. true если успешно.
 func buy_forge(id: String) -> bool:
 	if not can_buy_forge(id):
 		return false
 	var cost := forge_next_cost(id)
-	gold = maxi(0, gold - cost)
+	gems = maxi(0, gems - cost)
 	forge_ranks[id] = forge_rank(id) + 1
-	gold_changed.emit(gold)
+	gems_changed.emit(gems)
 	forge_changed.emit()
 	progress_changed.emit()
 	save()
@@ -124,6 +150,7 @@ func unit_forge_multipliers(unit_type: String) -> Dictionary:
 func save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "gold", gold)
+	cfg.set_value("progress", "gems", gems)
 	cfg.set_value("progress", "max_unlocked_level", max_unlocked_level)
 	cfg.set_value("progress", "selected_level", selected_level)
 	cfg.set_value("settings", "sfx_on", sfx_on)
@@ -142,10 +169,21 @@ func save() -> void:
 
 func load_save() -> void:
 	var cfg := ConfigFile.new()
+	var start_gems := int(GameData.start_gems_value())
 	if cfg.load(SAVE_PATH) != OK:
+		gems = start_gems
 		save()
+		gold_changed.emit(gold)
+		gems_changed.emit(gems)
+		progress_changed.emit()
+		forge_changed.emit()
 		return
 	gold = int(cfg.get_value("progress", "gold", 0))
+	## Если ключа gems ещё нет (старый сейв) — стартовое значение из economy.
+	if cfg.has_section_key("progress", "gems"):
+		gems = int(cfg.get_value("progress", "gems", 0))
+	else:
+		gems = start_gems
 	max_unlocked_level = int(cfg.get_value("progress", "max_unlocked_level", 1))
 	selected_level = int(cfg.get_value("progress", "selected_level", 1))
 	sfx_on = bool(cfg.get_value("settings", "sfx_on", true))
@@ -162,5 +200,6 @@ func load_save() -> void:
 			if kv.size() >= 2:
 				forge_ranks[str(kv[0])] = int(kv[1])
 	gold_changed.emit(gold)
+	gems_changed.emit(gems)
 	progress_changed.emit()
 	forge_changed.emit()

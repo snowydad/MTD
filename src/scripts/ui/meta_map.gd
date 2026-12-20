@@ -12,8 +12,9 @@ const SHOP_SCENE := "res://src/scenes/ui/shop.tscn"
 @onready var btn_collection: Button = $Safe/VBox/BottomBar/BtnCollection
 @onready var btn_shop: Button = $Safe/VBox/BottomBar/BtnShop
 @onready var btn_options: Button = $Safe/VBox/BottomBar/BtnOptions
-@onready var title_label: Label = $Safe/VBox/Title
+@onready var title_label: Label = $Safe/VBox/TopRow/Title
 @onready var gold_label: Label = $Safe/VBox/TopRow/GoldLabel
+@onready var gem_display: Node2D = $Gem2
 
 
 func _ready() -> void:
@@ -23,9 +24,28 @@ func _ready() -> void:
 	btn_shop.pressed.connect(func(): get_tree().change_scene_to_file(SHOP_SCENE))
 	btn_options.pressed.connect(func(): get_tree().change_scene_to_file(OPTIONS_SCENE))
 	ProgressData.gold_changed.connect(func(v): gold_label.text = str(v))
+	if ProgressData.has_signal("gems_changed"):
+		ProgressData.gems_changed.connect(_on_gems_changed)
 	ProgressData.progress_changed.connect(_rebuild_levels)
 	gold_label.text = str(ProgressData.gold)
+	_refresh_gems_label()
 	_rebuild_levels()
+
+
+func _on_gems_changed(v: int) -> void:
+	_set_gem_label_text(str(v))
+
+
+func _refresh_gems_label() -> void:
+	_set_gem_label_text(str(ProgressData.gems))
+
+
+func _set_gem_label_text(t: String) -> void:
+	if gem_display == null:
+		return
+	var lbl := gem_display.get_node_or_null("Label") as Label
+	if lbl:
+		lbl.text = t
 
 
 func _rebuild_levels() -> void:

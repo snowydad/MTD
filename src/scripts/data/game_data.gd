@@ -221,6 +221,11 @@ static func unit_cost_base(type: String) -> int:
 	return int(_economy.get(key, "6"))
 
 
+static func start_gems_value() -> int:
+	_ensure()
+	return int(_economy.get("start_gems_value", "10"))
+
+
 static func _load_forge() -> void:
 	_forge = {}
 	_forge_order = []
@@ -247,7 +252,6 @@ static func _load_forge() -> void:
 				var icon := id
 				if c.size() >= 4:
 					icon = c[3].strip_edges()
-				var unlock_level := int(c[4]) if c.size() >= 5 and not c[4].strip_edges().is_empty() else 1
 				_forge[id] = {
 					"id": id,
 					"category": category,
@@ -257,7 +261,7 @@ static func _load_forge() -> void:
 					"cost_step": 0,
 					"icon": icon,
 					"max_rank": 1,
-					"unlock_level": unlock_level,
+					"unlock_level": 1,
 					"name_ru": id,
 					"name_en": id,
 					"desc_ru": "",
@@ -472,21 +476,6 @@ static func forge_multiplier_for_unit(unit: String, ranks: Dictionary) -> Dictio
 	## Оставляем API, чтобы unit.gd не падал.
 	_ensure()
 	return {"range": 1.0, "fire_rate": 1.0}
-
-
-static func forge_category_open_level(category: String) -> int:
-	## Уровень прогресса, с которого открывается категория кузницы.
-	_ensure()
-	var cat := category.to_lower()
-	if cat == "mortar":
-		cat = "cannon"
-	var ids: Array = _forge_by_category.get(cat, [])
-	var open_level := 0
-	for id in ids:
-		var u: Dictionary = _forge.get(str(id), {})
-		var level := int(u.get("unlock_level", 1))
-		open_level = level if open_level == 0 else mini(open_level, level)
-	return open_level if open_level > 0 else 1
 
 
 static func unit_open_level(unit: String) -> int:
