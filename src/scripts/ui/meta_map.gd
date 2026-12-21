@@ -5,6 +5,7 @@ const OPTIONS_SCENE := "res://src/scenes/ui/options.tscn"
 const FORGE_SCENE := "res://src/scenes/ui/forge.tscn"
 const COLLECTION_SCENE := "res://src/scenes/ui/collection.tscn"
 const SHOP_SCENE := "res://src/scenes/ui/shop.tscn"
+const STAR_TEXTURE: Texture2D = preload("res://assets/sprites/ui/star.png")
 
 @onready var levels_row: HBoxContainer = $Safe/VBox/LevelsScroll/LevelsRow
 @onready var btn_battle: Button = $Safe/VBox/BtnBattle
@@ -53,6 +54,10 @@ func _rebuild_levels() -> void:
 		c.queue_free()
 	var n := ProgressData.max_level_available()
 	for i in range(1, n + 1):
+		var level_item := VBoxContainer.new()
+		level_item.custom_minimum_size = Vector2(120, 148)
+		level_item.add_theme_constant_override("separation", 4)
+
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(120, 120)
 		b.text = str(i)
@@ -67,7 +72,22 @@ func _rebuild_levels() -> void:
 			b.add_theme_stylebox_override("normal", _selected_style())
 		var level_id := i
 		b.pressed.connect(func(): _select(level_id))
-		levels_row.add_child(b)
+		level_item.add_child(b)
+
+		var stars_row := HBoxContainer.new()
+		stars_row.custom_minimum_size = Vector2(0, 24)
+		stars_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		var earned_stars := ProgressData.best_stars_for_level(i)
+		for star_index in range(earned_stars):
+			var star := TextureRect.new()
+			star.texture = STAR_TEXTURE
+			star.custom_minimum_size = Vector2(24, 24)
+			star.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			star.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			stars_row.add_child(star)
+		level_item.add_child(stars_row)
+
+		levels_row.add_child(level_item)
 	btn_battle.text = "To Battle!  (Lv %d)" % ProgressData.selected_level
 
 
