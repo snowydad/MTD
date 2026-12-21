@@ -488,9 +488,20 @@ func _on_all_waves_complete() -> void:
 	if hp_bonus > 0:
 		gold += hp_bonus
 		_update_gold_label()
-	print("=== LEVEL ", _level_id, " COMPLETE  gold=", gold, " (+", hp_bonus, " from tower HP) ===")
+
+	var hp_percent := (tower_hp / tower_max_hp) * 100.0 if tower_max_hp > 0.0 else 0.0
+	var stars := GameData.level_stars_for_hp_percent(hp_percent)
+	var pd := _progress()
+	var reward: Dictionary = {}
+	if pd != null and pd.has_method("grant_level_victory"):
+		reward = pd.grant_level_victory(_level_id, stars, is_equal_approx(tower_hp, tower_max_hp))
+	var gems_awarded := int(reward.get("total_gems", 0))
+	var best_stars := int(reward.get("stars", stars))
+
+	print("=== LEVEL ", _level_id, " COMPLETE: ", best_stars, " stars, HP ",
+		hp_percent, "%, +", gems_awarded, " gems, gold=", gold, " (+", hp_bonus, " from tower HP) ===")
 	wave_label.text = "Ур.%d — победа" % _level_id
-	_show_victory(hp_bonus)
+	_show_victory(hp_bonus, best_stars, gems_awarded)
 
 
 func _ensure_victory_panel() -> void:
@@ -530,7 +541,7 @@ func _ensure_victory_panel() -> void:
 	_victory_label = lb
 
 
-func _show_victory(hp_bonus: int = 0) -> void:
+func _show_victory(hp_bonus: int = 0, stars: int = 0, gems_awarded: int = 0) -> void:
 	_ensure_victory_panel()
 	_ensure_game_over_panel()
 	_ensure_pause_panel()
@@ -540,10 +551,12 @@ func _show_victory(hp_bonus: int = 0) -> void:
 	if world:
 		world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	if _victory_label:
+		var lines := ["Уровень %d пройден!" % _level_id, "Звёзды: %d" % stars,
+			"Гемы: +%d" % gems_awarded]
 		if hp_bonus > 0:
-			_victory_label.text = "Уровень %d пройден!\nHP стены +%d золота\nЗолото: %d" % [_level_id, hp_bonus, gold]
-		else:
-			_victory_label.text = "Уровень %d пройден!\nЗолото: %d" % [_level_id, gold]
+			lines.append("HP стены +%d золота" % hp_bonus)
+		lines.append("Золото: %d" % gold)
+		_victory_label.text = "\n".join(lines)
 	if _victory_panel:
 		_victory_panel.visible = true
 
