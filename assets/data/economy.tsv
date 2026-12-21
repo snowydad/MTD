@@ -7,3 +7,11 @@ unit_cost_archer	6
 unit_cost_mage	12
 unit_cost_mortar	18
 start_gems_value	10
+level_star_1_max_percent	40
+level_star_2_max_percent	70
+level_star_1_gems	6
+level_star_2_gems	8
+level_star_3_gems	10
+level_star_2_upgrade_gems	2
+level_star_3_upgrade_gems	4
+level_full_hp_bonus_gems	3
