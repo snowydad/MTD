@@ -496,12 +496,13 @@ func _on_all_waves_complete() -> void:
 	if pd != null and pd.has_method("grant_level_victory"):
 		reward = pd.grant_level_victory(_level_id, stars, is_equal_approx(tower_hp, tower_max_hp))
 	var gems_awarded := int(reward.get("total_gems", 0))
-	var best_stars := int(reward.get("stars", stars))
+	var result_stars := int(reward.get("stars", stars))
+	var best_stars := int(reward.get("best_stars", result_stars))
 
-	print("=== LEVEL ", _level_id, " COMPLETE: ", best_stars, " stars, HP ",
+	print("=== LEVEL ", _level_id, " COMPLETE: ", result_stars, " stars (best ", best_stars, "), HP ",
 		hp_percent, "%, +", gems_awarded, " gems, gold=", gold, " (+", hp_bonus, " from tower HP) ===")
 	wave_label.text = "Ур.%d — победа" % _level_id
-	_show_victory(hp_bonus, best_stars, gems_awarded)
+	_show_victory(hp_bonus, result_stars, gems_awarded)
 
 
 func _ensure_victory_panel() -> void:
