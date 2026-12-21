@@ -144,7 +144,8 @@ func grant_level_victory(level_id: int, stars: int, full_hp: bool) -> Dictionary
 
 	return {
 		"previous_stars": previous_stars,
-		"stars": new_best,
+		"stars": clampi(stars, 0, 3),
+		"best_stars": new_best,
 		"base_gems": base_gems,
 		"upgrade_gems": upgrade_gems,
 		"full_hp_gems": full_hp_gems,
