@@ -517,8 +517,8 @@ func _ensure_victory_panel() -> void:
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -280
 	panel.offset_right = 280
-	panel.offset_top = -160
-	panel.offset_bottom = 160
+	panel.offset_top = -210
+	panel.offset_bottom = 210
 	var vbox := VBoxContainer.new()
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	vbox.add_theme_constant_override("separation", 24)
@@ -526,7 +526,7 @@ func _ensure_victory_panel() -> void:
 	var lb := Label.new()
 	lb.name = "VictoryLabel"
 	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lb.add_theme_font_size_override("font_size", 42)
+	lb.add_theme_font_size_override("font_size", 34)
 	lb.text = "Победа!"
 	vbox.add_child(lb)
 	var btn := Button.new()
