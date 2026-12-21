@@ -225,6 +225,46 @@ static func start_gems_value() -> int:
 	_ensure()
 	return int(_economy.get("start_gems_value", "10"))
 
+## Числовые параметры экономики из economy.tsv.
+static func economy_int(key: String, default_value: int = 0) -> int:
+	_ensure()
+	return int(_economy.get(key, str(default_value)))
+
+
+static func level_stars_for_hp_percent(hp_percent: float) -> int:
+	var first_max := float(economy_int("level_star_1_max_percent", 40))
+	var second_max := float(economy_int("level_star_2_max_percent", 70))
+	if hp_percent <= first_max:
+		return 1
+	if hp_percent <= second_max:
+		return 2
+	return 3
+
+
+static func level_star_gems(stars: int) -> int:
+	match stars:
+		1:
+			return economy_int("level_star_1_gems", 6)
+		2:
+			return economy_int("level_star_2_gems", 8)
+		3:
+			return economy_int("level_star_3_gems", 10)
+	return 0
+
+
+static func level_star_upgrade_gems(star: int) -> int:
+	match star:
+		2:
+			return economy_int("level_star_2_upgrade_gems", 2)
+		3:
+			return economy_int("level_star_3_upgrade_gems", 4)
+	return 0
+
+
+static func level_full_hp_bonus_gems() -> int:
+	return economy_int("level_full_hp_bonus_gems", 3)
+
+
 
 static func _load_forge() -> void:
 	_forge = {}
