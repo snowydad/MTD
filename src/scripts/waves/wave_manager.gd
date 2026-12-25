@@ -25,7 +25,7 @@ const _GOBLIN_ARMOR_MAGE_DEFAULT := preload("res://src/scenes/enemies/goblin_arm
 @export var orc_scene: PackedScene
 @export var spawn_parent_path: NodePath = ^"../Enemies"
 @export var pause_between_waves: float = 2.0
-@export var auto_start: bool = true
+@export var auto_start: bool = false  ## Main стартует явно после set_level
 
 ## spawn_x_min/max — из waves.csv на каждую entry (пиксели)
 @export var spawn_y: float = -50.0

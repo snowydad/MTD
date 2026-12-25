@@ -69,9 +69,10 @@ text = "123"
 horizontal_alignment = 2
 
 [node name="LevelsScroll" type="ScrollContainer" parent="Safe/VBox" unique_id=1829236393]
-custom_minimum_size = Vector2(0, 160)
+custom_minimum_size = Vector2(0, 260)
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 1
 vertical_scroll_mode = 0
 
 [node name="LevelsRow" type="HBoxContainer" parent="Safe/VBox/LevelsScroll" unique_id=1370794925]

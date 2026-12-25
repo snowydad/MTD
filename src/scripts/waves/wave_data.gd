@@ -1,16 +1,25 @@
 class_name WaveData
 extends RefCounted
 
-## Все уровни в одном файле: assets/data/levels.tsv
-## Колонки: level, wave, subwave, type, delay, count, interval, spawn_x_min, spawn_x_max
-## Имя в UI = "Wave {wave}".
+## Уровни пачками по главам:
+##   assets/data/levels/levels_001.tsv  (глава 1)
+##   assets/data/levels/levels_002.tsv  (глава 2)
+## В файле колонка level = ЛОКАЛЬНЫЙ номер 1..6 внутри главы.
+## Глобальный id = (chapter - 1) * 6 + local_level.
+## Грузим все levels_XXX.tsv, сортировка по XXX.
 
-const LEVELS_FILE := "res://assets/data/levels.tsv"
+const LEVELS_DIR := "res://assets/data/levels/"
+const LEVELS_PER_CHAPTER := 6
+const LEGACY_LEVELS_FILE := "res://assets/data/levels.tsv"
 
-## Сырые строки всего файла (после первого чтения).
 static var _raw_rows: Array = []
-## level_id → true
+## global level_id → true
 static var _level_ids: Dictionary = {}
+## global level_id → chapter_id
+static var _level_chapter: Dictionary = {}
+## chapter_id → Array[global level_id]
+static var _chapter_levels: Dictionary = {}
+static var _chapter_ids: Array = []
 static var _file_loaded: bool = false
 
 static var _waves: Array = []
@@ -19,12 +28,15 @@ static var _level_id: int = 1
 
 
 static func levels_path() -> String:
-	return LEVELS_FILE
+	return LEVELS_DIR
 
 
-## Совместимость со старым API (один общий файл).
 static func level_path(_level_id_arg: int = -1) -> String:
-	return LEVELS_FILE
+	_ensure_file_loaded()
+	var ch := chapter_for_level(_level_id_arg if _level_id_arg > 0 else _level_id)
+	if ch > 0:
+		return "%slevels_%03d.tsv" % [LEVELS_DIR, ch]
+	return LEGACY_LEVELS_FILE
 
 
 static func set_level(level_id: int) -> void:
@@ -56,7 +68,7 @@ static func next_level_id() -> int:
 	var nxt := _level_id + 1
 	if has_level(nxt):
 		return nxt
-	return 1  # цикл с 1-го
+	return _level_id
 
 
 static func all_level_ids() -> Array:
@@ -66,31 +78,125 @@ static func all_level_ids() -> Array:
 	return ids
 
 
+static func levels_per_chapter() -> int:
+	return LEVELS_PER_CHAPTER
+
+
+static func chapter_count() -> int:
+	_ensure_file_loaded()
+	return _chapter_ids.size()
+
+
+static func all_chapter_ids() -> Array:
+	_ensure_file_loaded()
+	return _chapter_ids.duplicate()
+
+
+static func chapter_for_level(level_id: int) -> int:
+	_ensure_file_loaded()
+	if _level_chapter.has(level_id):
+		return int(_level_chapter[level_id])
+	## fallback по формуле
+	if level_id < 1:
+		return 0
+	return int(ceili(float(level_id) / float(LEVELS_PER_CHAPTER)))
+
+
+static func local_level_index(level_id: int) -> int:
+	## 1..LEVELS_PER_CHAPTER внутри главы
+	_ensure_file_loaded()
+	var ch := chapter_for_level(level_id)
+	if ch < 1:
+		return level_id
+	return level_id - (ch - 1) * LEVELS_PER_CHAPTER
+
+
+static func global_level_id(chapter_id: int, local_level: int) -> int:
+	return (chapter_id - 1) * LEVELS_PER_CHAPTER + local_level
+
+
+static func levels_in_chapter(chapter_id: int) -> Array:
+	_ensure_file_loaded()
+	if not _chapter_levels.has(chapter_id):
+		return []
+	return (_chapter_levels[chapter_id] as Array).duplicate()
+
+
+static func _list_chapter_files() -> Array:
+	var found: Array = []
+	var seen_chapters: Dictionary = {}
+	var dir := DirAccess.open(LEVELS_DIR)
+	if dir == null:
+		return found
+	dir.list_dir_begin()
+	var fname := dir.get_next()
+	while fname != "":
+		if not dir.current_is_dir():
+			var lower := fname.to_lower()
+			if lower.begins_with("levels_") and lower.ends_with(".tsv"):
+				var num_str := lower.trim_prefix("levels_").trim_suffix(".tsv")
+				if num_str.is_valid_int():
+					var ch := int(num_str)
+					if ch >= 1 and not seen_chapters.has(ch):
+						seen_chapters[ch] = true
+						found.append({
+							"chapter": ch,
+							"path": LEVELS_DIR + fname,
+						})
+		fname = dir.get_next()
+	dir.list_dir_end()
+	found.sort_custom(func(a, b): return int(a["chapter"]) < int(b["chapter"]))
+	return found
+
+
 static func _ensure_file_loaded() -> void:
 	if _file_loaded:
 		return
 	_file_loaded = true
 	_raw_rows = []
 	_level_ids = {}
+	_level_chapter = {}
+	_chapter_levels = {}
+	_chapter_ids = []
 
-	if not FileAccess.file_exists(LEVELS_FILE):
-		push_error("WaveData: нет файла " + LEVELS_FILE)
+	var files := _list_chapter_files()
+	if files.is_empty():
+		if FileAccess.file_exists(LEGACY_LEVELS_FILE):
+			## Legacy: level column already global
+			_load_one_file(LEGACY_LEVELS_FILE, 0)
+		else:
+			push_error("WaveData: нет levels_XXX.tsv в " + LEVELS_DIR)
+		_finalize_chapters()
 		return
 
-	var f := FileAccess.open(LEVELS_FILE, FileAccess.READ)
+	for entry in files:
+		_load_one_file(str(entry["path"]), int(entry["chapter"]))
+	_finalize_chapters()
+	print("WaveData: глав=", _chapter_ids.size(), " уровней=", _level_ids.size(), " строк=", _raw_rows.size())
+
+
+static func _row_key(lid: int, wid: int, sid: String, etype: String, delay: float, count: int, interval: float) -> String:
+	return "%d|%d|%s|%s|%.4f|%d|%.4f" % [lid, wid, sid, etype, delay, count, interval]
+
+
+static func _load_one_file(path: String, chapter_id: int) -> void:
+	## chapter_id == 0 → legacy, level column already global
+	if not FileAccess.file_exists(path):
+		push_error("WaveData: нет файла " + path)
+		return
+	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
-		push_error("WaveData: не открыть " + LEVELS_FILE)
+		push_error("WaveData: не открыть " + path)
 		return
 
 	var header_line := f.get_line().strip_edges()
 	if header_line.is_empty():
 		f.close()
-		push_error("WaveData: пустой TSV")
+		push_error("WaveData: пустой TSV " + path)
 		return
 
-	## Ожидаем: level, wave, subwave, type, delay, count, interval, spawn_x_min, spawn_x_max
-	## (старый формат без level больше не поддерживается)
-
+	var rows_here := 0
+	var seen_keys: Dictionary = {}
 	while not f.eof_reached():
 		var line := f.get_line().strip_edges()
 		if line.is_empty() or line.begins_with("#"):
@@ -100,7 +206,7 @@ static func _ensure_file_loaded() -> void:
 			push_warning("WaveData: пропуск строки (мало колонок): " + line)
 			continue
 
-		var lid := int(cols[0])
+		var local_or_global := int(cols[0])
 		var wid := int(cols[1])
 		var sid := String(cols[2])
 		var etype := String(cols[3]).to_lower()
@@ -113,11 +219,36 @@ static func _ensure_file_loaded() -> void:
 			x_min = float(cols[7])
 			x_max = float(cols[8])
 
-		if lid < 1 or wid < 1:
+		if local_or_global < 1 or wid < 1:
 			push_warning("WaveData: пропуск строки (level/wave < 1): " + line)
 			continue
 
+		var lid: int
+		var ch: int
+		if chapter_id >= 1:
+			## local 1..N → global
+			var local_lv := local_or_global
+			if local_lv < 1 or local_lv > LEVELS_PER_CHAPTER:
+				push_warning("WaveData: local level %d вне 1..%d в %s" % [local_lv, LEVELS_PER_CHAPTER, path])
+			lid = global_level_id(chapter_id, local_lv)
+			ch = chapter_id
+		else:
+			lid = local_or_global
+			ch = int(ceili(float(lid) / float(LEVELS_PER_CHAPTER)))
+
+		var key := _row_key(lid, wid, sid, etype, delay, count, interval)
+		if seen_keys.has(key):
+			continue
+		seen_keys[key] = true
+
 		_level_ids[lid] = true
+		_level_chapter[lid] = ch
+		if not _chapter_levels.has(ch):
+			_chapter_levels[ch] = []
+		var arr: Array = _chapter_levels[ch]
+		if not arr.has(lid):
+			arr.append(lid)
+
 		_raw_rows.append({
 			"level": lid,
 			"wave": wid,
@@ -128,10 +259,21 @@ static func _ensure_file_loaded() -> void:
 			"interval": interval,
 			"spawn_x_min": x_min,
 			"spawn_x_max": x_max,
+			"chapter": ch,
 		})
+		rows_here += 1
 
 	f.close()
-	print("WaveData: файл загружен, уровней: ", _level_ids.size(), ", строк: ", _raw_rows.size())
+	print("WaveData: ", path, " chapter=", chapter_id, " строк=", rows_here)
+
+
+static func _finalize_chapters() -> void:
+	_chapter_ids = _chapter_levels.keys()
+	_chapter_ids.sort()
+	for ch in _chapter_ids:
+		var arr: Array = _chapter_levels[ch]
+		arr.sort()
+		_chapter_levels[ch] = arr
 
 
 static func _ensure_level_built() -> void:
@@ -202,6 +344,9 @@ static func reload() -> void:
 	_level_built = false
 	_raw_rows = []
 	_level_ids = {}
+	_level_chapter = {}
+	_chapter_levels = {}
+	_chapter_ids = []
 	_waves = []
 	_ensure_level_built()
 

@@ -225,44 +225,73 @@ static func start_gems_value() -> int:
 	_ensure()
 	return int(_economy.get("start_gems_value", "10"))
 
-## Числовые параметры экономики из economy.tsv.
-static func economy_int(key: String, default_value: int = 0) -> int:
+
+static func star_pct_1() -> float:
 	_ensure()
-	return int(_economy.get(key, str(default_value)))
+	return float(_economy.get("star_pct_1", "40"))
 
 
-static func level_stars_for_hp_percent(hp_percent: float) -> int:
-	var first_max := float(economy_int("level_star_1_max_percent", 40))
-	var second_max := float(economy_int("level_star_2_max_percent", 70))
-	if hp_percent <= first_max:
+static func star_pct_2() -> float:
+	_ensure()
+	return float(_economy.get("star_pct_2", "70"))
+
+
+static func star_pct_3() -> float:
+	_ensure()
+	return float(_economy.get("star_pct_3", "99"))
+
+
+static func gems_star_1() -> int:
+	_ensure()
+	return int(_economy.get("gems_star_1", "6"))
+
+
+static func gems_star_2() -> int:
+	_ensure()
+	return int(_economy.get("gems_star_2", "8"))
+
+
+static func gems_star_3() -> int:
+	_ensure()
+	return int(_economy.get("gems_star_3", "10"))
+
+
+static func gems_perfect_bonus() -> int:
+	_ensure()
+	return int(_economy.get("gems_perfect_bonus", "3"))
+
+
+static func gems_upgrade_1_to_2() -> int:
+	_ensure()
+	return int(_economy.get("gems_upgrade_1_to_2", "2"))
+
+
+static func gems_upgrade_2_to_3() -> int:
+	_ensure()
+	return int(_economy.get("gems_upgrade_2_to_3", "4"))
+
+
+static func stars_for_wall_pct(pct: float) -> int:
+	## 1–40 → 1★, 41–70 → 2★, 71–99 → 3★, 100 → 3★ (+ perfect отдельно)
+	if pct <= 0.0:
+		return 0
+	if pct <= star_pct_1():
 		return 1
-	if hp_percent <= second_max:
+	if pct <= star_pct_2():
 		return 2
 	return 3
 
 
-static func level_star_gems(stars: int) -> int:
-	match stars:
+static func gems_for_stars(stars: int) -> int:
+	match clampi(stars, 0, 3):
 		1:
-			return economy_int("level_star_1_gems", 6)
+			return gems_star_1()
 		2:
-			return economy_int("level_star_2_gems", 8)
+			return gems_star_2()
 		3:
-			return economy_int("level_star_3_gems", 10)
-	return 0
-
-
-static func level_star_upgrade_gems(star: int) -> int:
-	match star:
-		2:
-			return economy_int("level_star_2_upgrade_gems", 2)
-		3:
-			return economy_int("level_star_3_upgrade_gems", 4)
-	return 0
-
-
-static func level_full_hp_bonus_gems() -> int:
-	return economy_int("level_full_hp_bonus_gems", 3)
+			return gems_star_3()
+		_:
+			return 0
 
 
 static func _load_forge() -> void:
@@ -523,6 +552,17 @@ static func unit_open_level(unit: String) -> int:
 	if t == "mortar":
 		t = "cannon"
 	return int(_unit_open.get(t, 1))
+
+
+## Уровень меты, с которого открыта категория кузницы (archer/mage/cannon).
+## wall/extra — с 1-го уровня.
+static func forge_category_open_level(category: String) -> int:
+	var cat := category.to_lower()
+	if cat == "mortar":
+		cat = "cannon"
+	if cat in ["archer", "mage", "cannon"]:
+		return unit_open_level(cat)
+	return 1
 
 
 static func is_unit_open(unit: String, meta_level: int) -> bool:

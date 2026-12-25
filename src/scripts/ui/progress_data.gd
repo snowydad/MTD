@@ -17,10 +17,10 @@ var player_id: String = ""
 
 ## id апгрейда кузницы → купленный ранг (0 = не куплен).
 var forge_ranks: Dictionary = {}
-## Лучший результат по уровням: level_id → stars.
-var level_best_stars: Dictionary = {}
-## Одноразовые награды: reward_id → true. Подходит для уровней, боссов, глав и т. д.
-var claimed_rewards: Dictionary = {}
+## global level_id → лучшие звёзды 0..3
+var level_stars: Dictionary = {}
+## global level_id → true, если был clear на 100% wall HP
+var level_perfect: Dictionary = {}
 
 signal gold_changed(value: int)
 signal gems_changed(value: int)
@@ -43,6 +43,7 @@ func max_level_available() -> int:
 
 
 func is_unlocked(level_id: int) -> bool:
+	## Строго последовательно: только 1..max_unlocked_level
 	return level_id >= 1 and level_id <= max_unlocked_level and level_id <= max_level_available()
 
 
@@ -89,67 +90,82 @@ func set_gems(value: int) -> void:
 	save()
 
 
-## Заготовка под награду гемов за прохождение уровня (баланс — отдельно).
-func grant_level_clear_gems(amount: int) -> void:
-	if amount == 0:
-		return
-	add_gems(amount)
-
-func best_stars_for_level(level_id: int) -> int:
-	return int(level_best_stars.get(str(level_id), 0))
+func get_level_stars(level_id: int) -> int:
+	return int(level_stars.get(level_id, 0))
 
 
-func has_claimed_reward(reward_id: String) -> bool:
-	return bool(claimed_rewards.get(reward_id, false))
+func is_level_perfect(level_id: int) -> bool:
+	return bool(level_perfect.get(level_id, false))
 
 
-## Универсальная одноразовая выплата для уровней, боссов, глав и других источников.
-func grant_reward_once(reward_id: String, amount: int) -> bool:
-	if reward_id.is_empty() or amount <= 0 or has_claimed_reward(reward_id):
-		return false
-	claimed_rewards[reward_id] = true
-	add_gems(amount)
-	return true
+## Пороги/награды звёзд (не из economy.tsv — файл не трогаем).
+const STAR_PCT_1 := 40.0
+const STAR_PCT_2 := 70.0
+const GEMS_STAR_1 := 6
+const GEMS_STAR_2 := 8
+const GEMS_STAR_3 := 10
+const GEMS_PERFECT_BONUS := 3
+const GEMS_UPGRADE_1_TO_2 := 2
+const GEMS_UPGRADE_2_TO_3 := 4
 
 
-## Базовая выплата — при первом прохождении; повторно оплачиваются только новые звёзды.
-## Бонус за полное HP стены выдаётся один раз на уровень.
-func grant_level_victory(level_id: int, stars: int, full_hp: bool) -> Dictionary:
-	var previous_stars := best_stars_for_level(level_id)
-	var base_gems := 0
-	var upgrade_gems := 0
-	var full_hp_gems := 0
-	var new_best := maxi(previous_stars, clampi(stars, 0, 3))
+func stars_for_wall_pct(pct: float) -> int:
+	## 1–40 → 1★, 41–70 → 2★, 71–99 → 3★, 100 → 3★ (+ perfect отдельно)
+	if pct <= 0.0:
+		return 0
+	if pct <= STAR_PCT_1:
+		return 1
+	if pct <= STAR_PCT_2:
+		return 2
+	return 3
 
-	if new_best > previous_stars:
-		if previous_stars == 0:
-			base_gems = GameData.level_star_gems(new_best)
+
+func gems_for_stars(stars: int) -> int:
+	if stars <= 0:
+		return 0
+	if stars == 1:
+		return GEMS_STAR_1
+	if stars == 2:
+		return GEMS_STAR_2
+	return GEMS_STAR_3
+
+
+## Результат прохождения: звёзды по % HP стены + гемы (первый раз / улучшение).
+## Возвращает { stars, perfect, gems_gained, prev_stars }
+func apply_level_result(level_id: int, wall_hp_pct: float) -> Dictionary:
+	var stars := stars_for_wall_pct(wall_hp_pct)
+	var perfect := wall_hp_pct >= 99.999
+	var prev_stars := get_level_stars(level_id)
+	var prev_perfect := is_level_perfect(level_id)
+	var gems_gained := 0
+
+	if stars > prev_stars:
+		if prev_stars <= 0:
+			## Первый раз — полная награда за достигнутую звезду
+			gems_gained += gems_for_stars(stars)
 		else:
-			for star in range(previous_stars + 1, new_best + 1):
-				upgrade_gems += GameData.level_star_upgrade_gems(star)
-		level_best_stars[str(level_id)] = new_best
+			## Улучшение: только дельты 1→2 и 2→3
+			if prev_stars < 2 and stars >= 2:
+				gems_gained += GEMS_UPGRADE_1_TO_2
+			if prev_stars < 3 and stars >= 3:
+				gems_gained += GEMS_UPGRADE_2_TO_3
+		level_stars[level_id] = stars
 
-	if full_hp:
-		var reward_id := "level_full_hp_%d" % level_id
-		if not has_claimed_reward(reward_id):
-			full_hp_gems = GameData.level_full_hp_bonus_gems()
-			if full_hp_gems > 0:
-				claimed_rewards[reward_id] = true
+	if perfect and not prev_perfect:
+		gems_gained += GEMS_PERFECT_BONUS
+		level_perfect[level_id] = true
 
-	var total_gems := base_gems + upgrade_gems + full_hp_gems
-	if total_gems > 0:
-		add_gems(total_gems)
-	elif new_best > previous_stars:
+	if gems_gained > 0:
+		add_gems(gems_gained)
+	else:
 		save()
+		progress_changed.emit()
 
 	return {
-		"previous_stars": previous_stars,
-		"stars": clampi(stars, 0, 3),
-		"best_stars": new_best,
-		"base_gems": base_gems,
-		"upgrade_gems": upgrade_gems,
-		"full_hp_gems": full_hp_gems,
-		"total_gems": total_gems,
+		"stars": stars,
+		"perfect": perfect,
+		"gems_gained": gems_gained,
+		"prev_stars": prev_stars,
 	}
 
 
@@ -189,7 +205,6 @@ func can_buy_forge(id: String) -> bool:
 	return gems >= forge_next_cost(id)
 
 
-## Покупка следующего ранга за гемы. true если успешно.
 func buy_forge(id: String) -> bool:
 	if not can_buy_forge(id):
 		return false
@@ -203,7 +218,6 @@ func buy_forge(id: String) -> bool:
 	return true
 
 
-## Множители кузницы для типа юнита: { "range": 1.x, "fire_rate": 1.x }
 func unit_forge_multipliers(unit_type: String) -> Dictionary:
 	return GameData.forge_multiplier_for_unit(unit_type, forge_ranks)
 
@@ -218,15 +232,25 @@ func save() -> void:
 	cfg.set_value("settings", "music_on", music_on)
 	cfg.set_value("settings", "language", language)
 	cfg.set_value("player", "id", player_id)
-	## ranks as "id:rank,id:rank"
 	var parts: PackedStringArray = PackedStringArray()
 	for k in forge_ranks.keys():
 		var r := int(forge_ranks[k])
 		if r > 0:
 			parts.append("%s:%d" % [str(k), r])
 	cfg.set_value("forge", "ranks", ",".join(parts))
-	cfg.set_value("level_rewards", "best_stars", level_best_stars)
-	cfg.set_value("rewards", "claimed", claimed_rewards)
+	## stars: "1:3,2:1,..."
+	var star_parts: PackedStringArray = PackedStringArray()
+	for k in level_stars.keys():
+		var s := int(level_stars[k])
+		if s > 0:
+			star_parts.append("%d:%d" % [int(k), s])
+	cfg.set_value("levels", "stars", ",".join(star_parts))
+	## perfect: "1,5,12"
+	var perf: PackedStringArray = PackedStringArray()
+	for k in level_perfect.keys():
+		if bool(level_perfect[k]):
+			perf.append(str(int(k)))
+	cfg.set_value("levels", "perfect", ",".join(perf))
 	cfg.save(SAVE_PATH)
 
 
@@ -242,7 +266,6 @@ func load_save() -> void:
 		forge_changed.emit()
 		return
 	gold = int(cfg.get_value("progress", "gold", 0))
-	## Если ключа gems ещё нет (старый сейв) — стартовое значение из economy.
 	if cfg.has_section_key("progress", "gems"):
 		gems = int(cfg.get_value("progress", "gems", 0))
 	else:
@@ -255,12 +278,6 @@ func load_save() -> void:
 	player_id = str(cfg.get_value("player", "id", player_id))
 	max_unlocked_level = maxi(1, max_unlocked_level)
 	selected_level = clampi(selected_level, 1, maxi(max_unlocked_level, 1))
-	level_best_stars = cfg.get_value("level_rewards", "best_stars", {})
-	if typeof(level_best_stars) != TYPE_DICTIONARY:
-		level_best_stars = {}
-	claimed_rewards = cfg.get_value("rewards", "claimed", {})
-	if typeof(claimed_rewards) != TYPE_DICTIONARY:
-		claimed_rewards = {}
 	forge_ranks = {}
 	var ranks_str := str(cfg.get_value("forge", "ranks", ""))
 	if not ranks_str.is_empty():
@@ -268,6 +285,20 @@ func load_save() -> void:
 			var kv := part.strip_edges().split(":")
 			if kv.size() >= 2:
 				forge_ranks[str(kv[0])] = int(kv[1])
+	level_stars = {}
+	var stars_str := str(cfg.get_value("levels", "stars", ""))
+	if not stars_str.is_empty():
+		for part in stars_str.split(","):
+			var kv := part.strip_edges().split(":")
+			if kv.size() >= 2:
+				level_stars[int(kv[0])] = int(kv[1])
+	level_perfect = {}
+	var perf_str := str(cfg.get_value("levels", "perfect", ""))
+	if not perf_str.is_empty():
+		for part in perf_str.split(","):
+			var id_s := part.strip_edges()
+			if id_s.is_valid_int():
+				level_perfect[int(id_s)] = true
 	gold_changed.emit(gold)
 	gems_changed.emit(gems)
 	progress_changed.emit()

@@ -162,6 +162,8 @@ func _ready() -> void:
 		wave_manager.wave_spawn_complete.connect(_on_wave_spawn_complete)
 		wave_manager.wave_cleared.connect(_on_wave_cleared)
 		wave_manager.all_waves_complete.connect(_on_all_waves_complete)
+		## Один старт после set_level (auto_start выключен).
+		wave_manager.call_deferred("start_sequence")
 
 	_update_buttons()
 	var enemies_root := $World/Enemies
@@ -244,15 +246,9 @@ func _on_enemy_reached_wall(enemy: Node2D) -> void:
 func _on_enemy_wall_hit(enemy: Enemy, dmg: float) -> void:
 	if _game_over or enemy == null:
 		return
-	## Buy-once апгрейд стены: входящий урон ×0.75.
-	var incoming_damage := dmg
-	var pd := _progress()
-	if pd != null and pd.has_method("forge_rank") and int(pd.forge_rank("wall_damage_reduction")) > 0:
-		var params := GameData.forge_params("wall_damage_reduction")
-		incoming_damage *= float(params.get("damage_multiplier", 1.0))
-	tower_hp = maxf(tower_hp - incoming_damage, 0.0)
+	tower_hp = maxf(tower_hp - dmg, 0.0)
 	_update_hp_bar()
-	print("Стена получила ", incoming_damage, " урона. HP: ", tower_hp, "/", tower_max_hp)
+	print("Стена получила ", dmg, " урона. HP: ", tower_hp, "/", tower_max_hp)
 	if tower_hp <= 0.0:
 		_on_tower_destroyed()
 
@@ -488,21 +484,15 @@ func _on_all_waves_complete() -> void:
 	if hp_bonus > 0:
 		gold += hp_bonus
 		_update_gold_label()
-
-	var hp_percent := (tower_hp / tower_max_hp) * 100.0 if tower_max_hp > 0.0 else 0.0
-	var stars := GameData.level_stars_for_hp_percent(hp_percent)
+	var max_hp := maxf(tower_max_hp, 1.0)
+	var wall_pct := clampf(tower_hp / max_hp * 100.0, 0.0, 100.0)
+	var result: Dictionary = {}
 	var pd := _progress()
-	var reward: Dictionary = {}
-	if pd != null and pd.has_method("grant_level_victory"):
-		reward = pd.grant_level_victory(_level_id, stars, is_equal_approx(tower_hp, tower_max_hp))
-	var gems_awarded := int(reward.get("total_gems", 0))
-	var result_stars := int(reward.get("stars", stars))
-	var best_stars := int(reward.get("best_stars", result_stars))
-
-	print("=== LEVEL ", _level_id, " COMPLETE: ", result_stars, " stars (best ", best_stars, "), HP ",
-		hp_percent, "%, +", gems_awarded, " gems, gold=", gold, " (+", hp_bonus, " from tower HP) ===")
+	if pd != null and pd.has_method("apply_level_result"):
+		result = pd.apply_level_result(_level_id, wall_pct)
+	print("=== LEVEL ", _level_id, " COMPLETE  gold=", gold, " (+", hp_bonus, " HP) stars=", result.get("stars", 0), " gems+", result.get("gems_gained", 0), " ===")
 	wave_label.text = "Ур.%d — победа" % _level_id
-	_show_victory(hp_bonus, result_stars, gems_awarded)
+	_show_victory(hp_bonus, result)
 
 
 func _ensure_victory_panel() -> void:
@@ -518,8 +508,8 @@ func _ensure_victory_panel() -> void:
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -280
 	panel.offset_right = 280
-	panel.offset_top = -210
-	panel.offset_bottom = 210
+	panel.offset_top = -160
+	panel.offset_bottom = 160
 	var vbox := VBoxContainer.new()
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	vbox.add_theme_constant_override("separation", 24)
@@ -527,7 +517,7 @@ func _ensure_victory_panel() -> void:
 	var lb := Label.new()
 	lb.name = "VictoryLabel"
 	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lb.add_theme_font_size_override("font_size", 34)
+	lb.add_theme_font_size_override("font_size", 42)
 	lb.text = "Победа!"
 	vbox.add_child(lb)
 	var btn := Button.new()
@@ -542,18 +532,23 @@ func _ensure_victory_panel() -> void:
 	_victory_label = lb
 
 
-func _show_victory(hp_bonus: int = 0, stars: int = 0, gems_awarded: int = 0) -> void:
+func _show_victory(hp_bonus: int = 0, result: Dictionary = {}) -> void:
 	_ensure_victory_panel()
 	_ensure_game_over_panel()
 	_ensure_pause_panel()
 	_ensure_pause_button()
-	# Явно паузабельны: иначе при ALWAYS на предке не стопорятся
 	var world := get_node_or_null("World")
 	if world:
 		world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	if _victory_label:
-		var lines := ["Уровень %d пройден!" % _level_id, "Звёзды: %d" % stars,
-			"Гемы: +%d" % gems_awarded]
+		var stars := int(result.get("stars", 0))
+		var gems_g := int(result.get("gems_gained", 0))
+		var star_s := "★".repeat(stars) if stars > 0 else "—"
+		var lines: PackedStringArray = PackedStringArray()
+		lines.append("Уровень %d пройден!" % _level_id)
+		lines.append("Звёзды: %s" % star_s)
+		if gems_g > 0:
+			lines.append("Гемы +%d" % gems_g)
 		if hp_bonus > 0:
 			lines.append("HP стены +%d золота" % hp_bonus)
 		lines.append("Золото: %d" % gold)
