@@ -37,5 +37,5 @@ level	wave	subwave	type	delay	count	interval	spawn_x_min	spawn_x_max
 6	2	2.1	goblin	0	5	3.5	300	800
 6	2	2.2	goblin	16	7	2.8	200	900
 6	2	2.3	orc	18	5	5	200	900
-6	3	3.1	goblin_mage	0	14	1	200	900
+6	3	3.1	goblin_mage	0	5	1	200	900
 6	3	3.2	orc	6	8	3	200	950
