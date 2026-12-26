@@ -160,6 +160,8 @@ func _end_drag() -> void:
 		return
 	_dragging = false
 	if levels_scroll == null or _page_count <= 0:
+		## Даже без страниц сбрасываем флаг, иначе клики по уровням навсегда блокируются.
+		call_deferred("_reset_drag_moved")
 		return
 
 	var page_w := maxf(_page_width, 1.0)
@@ -184,6 +186,12 @@ func _end_drag() -> void:
 
 	target_page = clampi(target_page, 0, maxi(_page_count - 1, 0))
 	_snap_to_page(target_page, true)
+	## _drag_moved блокирует _select на release свайпа; со следующего кадра клики снова работают.
+	call_deferred("_reset_drag_moved")
+
+
+func _reset_drag_moved() -> void:
+	_drag_moved = false
 
 
 func _max_scroll() -> int:

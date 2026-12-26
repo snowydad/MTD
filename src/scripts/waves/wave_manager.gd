@@ -41,11 +41,30 @@ var _entry_jobs_left: int = 0
 
 
 func _ready() -> void:
+	## Явно PAUSABLE: спавн-таймеры — дочерние Timer, останавливаются с деревом.
+	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_spawn_parent = get_node_or_null(spawn_parent_path) as Node2D
 	if _spawn_parent == null:
 		_spawn_parent = get_parent() as Node2D
 	if auto_start:
 		call_deferred("start_sequence")
+
+
+## Игровое ожидание: пауза дерева останавливает таймер (в отличие от «сырых» SceneTreeTimer в части случаев).
+func _await_game_time(seconds: float) -> void:
+	if seconds <= 0.0:
+		return
+	var timer := Timer.new()
+	timer.wait_time = seconds
+	timer.one_shot = true
+	timer.autostart = false
+	timer.process_callback = Timer.TIMER_PROCESS_IDLE
+	timer.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(timer)
+	timer.start()
+	await timer.timeout
+	if is_instance_valid(timer):
+		timer.queue_free()
 
 
 func start_sequence() -> void:
@@ -110,7 +129,7 @@ func _run_entry(entry: Dictionary) -> void:
 	var x_max: float = float(entry.get("spawn_x_max", 1100.0))
 
 	if delay > 0.0:
-		await get_tree().create_timer(delay).timeout
+		await _await_game_time(delay)
 	if not _running:
 		_entry_jobs_left -= 1
 		return
@@ -120,7 +139,7 @@ func _run_entry(entry: Dictionary) -> void:
 			break
 		_spawn_enemy(etype, x_min, x_max)
 		if i < count - 1 and interval > 0.0:
-			await get_tree().create_timer(interval).timeout
+			await _await_game_time(interval)
 
 	_entry_jobs_left -= 1
 	if _entry_jobs_left <= 0:
@@ -212,10 +231,17 @@ func _check_cleared() -> void:
 	wave_cleared.emit(current_wave_index)
 
 	if pause_between_waves > 0.0:
-		await get_tree().create_timer(pause_between_waves).timeout
+		await _await_game_time(pause_between_waves)
 	if _running:
 		_start_next_wave()
 
 
 func stop() -> void:
 	_running = false
+	## Разбудить await-ы и снести spawn-таймеры (иначе coroutine может зависнуть).
+	for c in get_children():
+		if c is Timer:
+			var t := c as Timer
+			t.stop()
+			t.timeout.emit()
+			t.queue_free()

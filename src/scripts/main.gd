@@ -73,6 +73,8 @@ var _paused: bool = false
 var _merges_in_flight: int = 0
 var _perk_panel_open: bool = false
 var _time_scale_before_perk: float = 1.0
+## Предстартовый бустер: оплата мета-золотом (ProgressData), ladder perk_cost в бою не трогаем.
+var _prestart_perk: bool = false
 
 ## Перки: 3 из 7, оплата с gold. Цена: base, base+step… после покупки/skip.
 var perk_cost: int = 50
@@ -162,8 +164,8 @@ func _ready() -> void:
 		wave_manager.wave_spawn_complete.connect(_on_wave_spawn_complete)
 		wave_manager.wave_cleared.connect(_on_wave_cleared)
 		wave_manager.all_waves_complete.connect(_on_all_waves_complete)
-		## Один старт после set_level (auto_start выключен).
-		wave_manager.call_deferred("start_sequence")
+		## Сначала предстартовый бустер (если хватает мета-золота), потом волны.
+		call_deferred("_try_prestart_perk_or_start")
 
 	_update_buttons()
 	var enemies_root := $World/Enemies
@@ -338,9 +340,34 @@ func _apply_perk_labels() -> void:
 			btns[i].text = "%s\n+%d%%\n%d" % [_perk_title(kind), pct, perk_cost]
 
 
+func _try_prestart_perk_or_start() -> void:
+	## Перед стартом волн: если мета-золота хватает на perk_cost — выбор бустера.
+	## Покупка списывает ProgressData.gold; ladder боевого perk_cost не меняется.
+	var pd := _progress()
+	var meta_gold := int(pd.gold) if pd != null else 0
+	if meta_gold < perk_cost:
+		print("Prestart perk: skip (meta_gold=", meta_gold, " < cost=", perk_cost, ")")
+		_start_waves()
+		return
+	_prestart_perk = true
+	_roll_perk_offers()
+	_apply_perk_labels()
+	_perk_panel_open = true
+	perk_panel.visible = true
+	_time_scale_before_perk = Engine.time_scale
+	Engine.time_scale = maxf(perk_slowdown, 0.05)
+	print("Prestart perk panel: meta_gold=", meta_gold, " cost=", perk_cost)
+	_schedule_perk_skip_button()
+
+
+func _start_waves() -> void:
+	if wave_manager:
+		wave_manager.start_sequence()
+
+
 func _try_show_perks() -> void:
-	## После килла, если gold >= текущей цены перка.
-	if _game_over or _perk_panel_open:
+	## После килла, если battle gold >= текущей цены перка.
+	if _game_over or _perk_panel_open or _prestart_perk:
 		return
 	if gold < perk_cost:
 		return
@@ -357,17 +384,54 @@ func _try_show_perks() -> void:
 func _on_perk_slot(slot: int) -> void:
 	if slot < 0 or slot >= _perk_offers.size():
 		_hide_perks()
+		if _prestart_perk:
+			_finish_prestart_perk()
 		return
 	_on_perk_chosen(_perk_offers[slot])
 
 
 func _on_perk_chosen(kind: String) -> void:
+	if _prestart_perk:
+		_on_prestart_perk_chosen(kind)
+		return
 	if gold < perk_cost:
 		_hide_perks()
 		return
 	gold -= perk_cost
 	_update_gold_label()
 
+	_apply_perk_effect(kind)
+
+	perk_cost += perk_cost_step
+	print("PERK ", kind, " cost_next=", perk_cost,
+		" dmg=", perk_damage, " range=", perk_range, " spd=", perk_speed,
+		" acc=", perk_accuracy, " gold=", gold, " energy=", fill_rate, " hp_max=", tower_max_hp)
+	_refresh_all_unit_stats()
+	_hide_perks()
+
+
+func _on_prestart_perk_chosen(kind: String) -> void:
+	var pd := _progress()
+	var meta_gold := int(pd.gold) if pd != null else 0
+	if meta_gold < perk_cost:
+		print("Prestart perk: not enough meta gold (", meta_gold, ")")
+		_hide_perks()
+		_finish_prestart_perk()
+		return
+	if pd != null:
+		pd.add_gold(-perk_cost)
+	## Боевой ladder не трогаем — стоимость перков в уровне как была.
+	_apply_perk_effect(kind)
+	print("PRESTART PERK ", kind, " meta_spent=", perk_cost,
+		" meta_left=", (pd.gold if pd else -1),
+		" battle_perk_cost stays=", perk_cost,
+		" dmg=", perk_damage, " range=", perk_range, " spd=", perk_speed)
+	_refresh_all_unit_stats()
+	_hide_perks()
+	_finish_prestart_perk()
+
+
+func _apply_perk_effect(kind: String) -> void:
 	var b := 1.0 + perk_bonus
 	match kind:
 		"range":
@@ -391,12 +455,10 @@ func _on_perk_chosen(kind: String) -> void:
 		"gold":
 			perk_gold *= b
 
-	perk_cost += perk_cost_step
-	print("PERK ", kind, " x", b, " cost_next=", perk_cost,
-		" dmg=", perk_damage, " range=", perk_range, " spd=", perk_speed,
-		" acc=", perk_accuracy, " gold=", gold, " energy=", fill_rate, " hp_max=", tower_max_hp)
-	_refresh_all_unit_stats()
-	_hide_perks()
+
+func _finish_prestart_perk() -> void:
+	_prestart_perk = false
+	_start_waves()
 
 
 func _hide_perks() -> void:
@@ -450,8 +512,13 @@ func _schedule_perk_skip_button() -> void:
 
 
 func _on_perk_skip() -> void:
-	## Пропуск: gold не тратим — остаётся «за уровень». Цена следующей ступени += step.
+	## Пропуск: gold не тратим. В бою цена следующей ступени += step; на предстарте ladder не трогаем.
 	if not _perk_panel_open:
+		return
+	if _prestart_perk:
+		print("PRESTART PERK skipped; meta gold kept; battle_perk_cost stays=", perk_cost)
+		_hide_perks()
+		_finish_prestart_perk()
 		return
 	print("PERK skipped; gold kept=", gold, " cost was ", perk_cost, " → ", perk_cost + perk_cost_step)
 	perk_cost += perk_cost_step
