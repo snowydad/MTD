@@ -91,6 +91,12 @@ func _field_x() -> float:
 	)
 
 
+## Позиция с учётом отскока; X всегда внутри поля.
+func _apply_position() -> void:
+	var x := clampf(_field_x() + _hit_offset.x, _field_x_min, _field_x_max)
+	global_position = Vector2(x, _base_y + _hit_offset.y)
+
+
 func get_lead_speed() -> float:
 	if not _alive or _dying or _attacking:
 		return 0.0
@@ -178,7 +184,7 @@ func _process(delta: float) -> void:
 				modulate = Color(1, 1, 1, modulate.a)
 			_update_spine_animation()
 		# Полный стоп: не двигаем Y и не крутим зигзаг по X
-		global_position = Vector2(_field_x(), _base_y) + _hit_offset
+		_apply_position()
 		return
 
 	if _slow_left > 0.0:
@@ -192,7 +198,7 @@ func _process(delta: float) -> void:
 	_time += delta
 	_base_y += _current_speed * delta
 
-	global_position = Vector2(_field_x(), _base_y) + _hit_offset
+	_apply_position()
 
 	_update_spine_animation()
 
@@ -200,7 +206,9 @@ func _process(delta: float) -> void:
 		_begin_wall_attack()
 
 
-## Отскок от направления удара. Если бил стену — срыв атаки и снова подход к wall_attack.
+## Отскок от направления удара. Реальное смещение в _base_x/_base_y.
+## X всегда внутри поля; по Y моб остаётся отброшенным (не пружинит назад).
+## _hit_offset — только короткий визуальный «удар», потом схлопывается в base.
 func hit(direction: Vector2, amount: float) -> void:
 	if not _alive or _dying or amount <= 0.0:
 		return
@@ -214,26 +222,41 @@ func hit(direction: Vector2, amount: float) -> void:
 		_hit_tween.kill()
 	_hit_tween = null
 
-	# Срыв атаки стены: импульс в базовую позицию, снова идём к _stop_y
 	if _attacking:
 		_attacking = false
 		_attack_timer = 0.0
 		_attack_damage_done = false
-		_base_x = clampf(_base_x + impulse.x, _field_x_min, _field_x_max)
-		_base_y += impulse.y
-		# Чуть выше линии атаки, чтобы точно перейти в walk и дойти снова
-		_base_y = minf(_base_y, _stop_y - 1.0)
-		_hit_offset = Vector2.ZERO
-		global_position = Vector2(_field_x(), _base_y)
-	else:
-		var hit_position := _hit_offset + impulse
-		_hit_tween = create_tween()
-		_hit_tween.tween_property(
-			self,
-			"_hit_offset",
-			hit_position,
-			hit_out_duration
-		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	# Любой уже «зависший» offset вливаем в base, чтобы не терять прошлый отброс
+	_base_x = clampf(_base_x + _hit_offset.x, _field_x_min, _field_x_max)
+	_base_y += _hit_offset.y
+	_hit_offset = Vector2.ZERO
+
+	# Реальный отброс (Y сохраняется; X не выходит за поле)
+	_base_x = clampf(_base_x + impulse.x, _field_x_min, _field_x_max)
+	_base_y += impulse.y
+	# Не проталкивать ниже линии атаки стены
+	_base_y = minf(_base_y, _stop_y - 1.0)
+
+	# Короткий визуальный punch только по направлению импульса, затем в ноль
+	# (base уже сдвинут — визуально не откатывает моба назад по Y)
+	var punch := impulse * 0.25
+	punch.x = clampf(punch.x, _field_x_min - _base_x, _field_x_max - _base_x)
+	_hit_tween = create_tween()
+	_hit_tween.tween_property(
+		self,
+		"_hit_offset",
+		punch,
+		hit_out_duration
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_hit_tween.tween_property(
+		self,
+		"_hit_offset",
+		Vector2.ZERO,
+		hit_return_duration
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+	_apply_position()
 
 	if _speed_tween and _speed_tween.is_running():
 		_speed_tween.kill()
@@ -351,7 +374,7 @@ func _begin_wall_attack() -> void:
 		_speed_tween.kill()
 	_speed_tween = null
 	# Зафиксировать позицию на линии атаки
-	global_position = Vector2(_field_x(), _base_y) + _hit_offset
+	_apply_position()
 	reached_wall.emit(self)  # «дошёл» — без смерти; урон идёт через wall_hit
 	_play_spine_animation_once(spine_attack_animation)
 	_update_spine_animation()
@@ -364,7 +387,7 @@ func _process_wall_attack(delta: float) -> void:
 		if _freeze_left <= 0.0:
 			_freeze_left = 0.0
 			modulate = Color(1, 1, 1, modulate.a)
-		global_position = Vector2(_field_x(), _base_y) + _hit_offset
+		_apply_position()
 		return
 
 	_attack_timer += delta
@@ -378,7 +401,7 @@ func _process_wall_attack(delta: float) -> void:
 		_attack_damage_done = false
 		_play_spine_animation_once(spine_attack_animation)
 
-	global_position = Vector2(_field_x(), _base_y) + _hit_offset
+	_apply_position()
 
 
 ## Урон по пулам: amp→AP, mhp→MP, dhp→HP.
