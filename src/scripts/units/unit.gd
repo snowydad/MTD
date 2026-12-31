@@ -27,6 +27,12 @@ var accuracy: float = 1.0
 ## Параметры критического удара лучника из archer_crit.json.
 var crit_chance: float = 0.0
 var crit_multiplier: float = 1.0
+## Кузница archer_double_shot: залп по двум целям сразу.
+var double_shot: bool = false
+## Кузница archer_dot (Горящие стрелы): DOT по HP, без лимита времени.
+var burn_dot: bool = false
+## Урон горением в секунду (archer_dot.json → dhp_per_sec).
+var burn_dhp_per_sec: float = 2.0
 ## Бронебойность: множитель amp (урон по AP) из archer_armor_break.json.
 var armor_break_amp_mul: float = 1.0
 ## Маг: магический урон (mhp) → прямой урон по HP с множителем (0 = выкл.).
@@ -138,11 +144,14 @@ func _apply_stats() -> void:
 	splash_radius = float(base.get("splash_radius", 0.0))
 	accuracy = 1.0
 
-	# По умолчанию крит / бронебойность / меткость / magic_hp выключены — только после покупки в кузнице.
+	# По умолчанию крит / бронебойность / меткость / double_shot / burn / magic_hp выключены — только после покупки в кузнице.
 	crit_chance = 0.0
 	crit_multiplier = 1.0
 	armor_break_amp_mul = 1.0
 	magic_hp_mul = 0.0
+	double_shot = false
+	burn_dot = false
+	burn_dhp_per_sec = 2.0
 	var forge_accuracy_mul := 1.0
 
 	# Мета-апгрейды кузницы — из ProgressData + units/<id>.json.
@@ -163,6 +172,12 @@ func _apply_stats() -> void:
 			var dmg_params: Dictionary = GameData.forge_params("archer_damage")
 			var dhp_mul := maxf(float(dmg_params.get("dhp_multiplier", 1.0)), 1.0)
 			dhp *= dhp_mul
+		if int(pd.forge_rank("archer_double_shot")) > 0:
+			double_shot = true
+		if int(pd.forge_rank("archer_dot")) > 0:
+			burn_dot = true
+			var dot_params: Dictionary = GameData.forge_params("archer_dot")
+			burn_dhp_per_sec = maxf(float(dot_params.get("dhp_per_sec", 2.0)), 0.0)
 
 	# Мортира: радиус AoE ×1.5 (cannon_aoe).
 	if unit_type == UnitType.CANNON and pd != null and pd.has_method("forge_rank"):
@@ -171,14 +186,11 @@ func _apply_stats() -> void:
 			var splash_mul := maxf(float(aoe_params.get("splash_multiplier", 1.0)), 1.0)
 			splash_radius *= splash_mul
 
-	# Маг: удвоенный dhp наносится напрямую по HP, без AP/MP (mage_magic_hp).
+	# Маг: магический урон → HP с множителем, игнор AP/MP (mage_magic_hp).
 	if unit_type == UnitType.MAGE and pd != null and pd.has_method("forge_rank"):
 		if int(pd.forge_rank("mage_magic_hp")) > 0:
 			var mh_params: Dictionary = GameData.forge_params("mage_magic_hp")
 			magic_hp_mul = maxf(float(mh_params.get("hp_multiplier", 2.0)), 1.0)
-			dhp *= magic_hp_mul
-			mhp = 0.0
-			amp = 0.0
 
 	if pd != null and pd.has_method("unit_forge_multipliers"):
 		var fm: Dictionary = pd.unit_forge_multipliers(_type_key())
@@ -344,9 +356,16 @@ func _release_shot() -> void:
 	_shot_done = true
 	var target := _pending_target
 	if target == null or not is_instance_valid(target) or not target._alive:
-		# Цель пропала — всё равно завершаем цикл без выстрела.
-		return
+		# Цель пропала — ищем новую в радиусе; иначе цикл без выстрела.
+		target = _find_target()
+		if target == null:
+			return
 	_fire_at(target)
+	# Double shot: вторая стрела во вторую ближайшую цель в радиусе.
+	if double_shot and unit_type == UnitType.ARCHER:
+		var second := _find_second_target(target)
+		if second != null:
+			_fire_at(second)
 
 
 func move_to_slot(to_global: Vector2) -> void:
@@ -377,6 +396,21 @@ func _find_target() -> Enemy:
 	return best
 
 
+## Вторая цель для double shot: ближайшая живая в радиусе, кроме exclude.
+func _find_second_target(exclude: Enemy) -> Enemy:
+	var best: Enemy = null
+	var best_d := attack_range
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var e := node as Enemy
+		if e == null or not e._alive or e == exclude:
+			continue
+		var d := global_position.distance_to(e.global_position)
+		if d <= best_d:
+			best_d = d
+			best = e
+	return best
+
+
 func _fire_at(target: Enemy) -> void:
 	if projectile_scene == null:
 		push_warning("Unit: projectile_scene not set")
@@ -394,20 +428,19 @@ func _fire_at(target: Enemy) -> void:
 			var is_crit := crit_chance > 0.0 and randf() < crit_chance
 			var shot_dhp := dhp * crit_multiplier if is_crit else dhp
 			proj.launch(from, target, shot_dhp, mhp, amp, accuracy, arrow_flight_time, splash_radius, is_crit)
+			if burn_dot and proj.has_method("set_burn"):
+				proj.set_burn(burn_dhp_per_sec)
 		UnitType.MAGE:
-			# С mage_magic_hp весь удвоенный dhp идёт напрямую в HP, минуя AP/MP.
+			# С апгрейдом mage_magic_hp: mhp → прямой урон по HP * mul (игнор AP/MP).
 			var shot_dhp := dhp
 			var shot_mhp := mhp
-			var shot_amp := amp
 			var shot_direct := 0.0
 			if magic_hp_mul > 0.0:
-				shot_dhp = 0.0
+				shot_direct = mhp * magic_hp_mul
 				shot_mhp = 0.0
-				shot_amp = 0.0
-				shot_direct = dhp
 			if proj.has_method("launch"):
 				# fireball.launch(..., direct_hp) — 8-й аргумент опционален.
-				proj.launch(from, target, shot_dhp, shot_mhp, shot_amp, accuracy, level, shot_direct)
+				proj.launch(from, target, shot_dhp, shot_mhp, amp, accuracy, level, shot_direct)
 		UnitType.CANNON:
 			proj.launch(from, target, dhp, mhp, amp, accuracy, level, splash_radius)
 		_:

@@ -28,8 +28,10 @@ extends Node2D
 @export var zigzag_frequency: float = 2.0
 
 @export_group("Hit")
-## Отбрасывание при попадании: пикселей на единицу урона.
+## Отбрасывание при попадании: пикселей на единицу урона (до масштаба по HP).
 @export var hit_distance_per_damage: float = 1.0
+## Опорный max_hp (гоблин=30): knockback = damage * hit_distance * sqrt(ref_hp / max_hp).
+@export var knockback_ref_hp: float = 30.0
 ## Длительность визуального отскока.
 @export var hit_out_duration: float = 0.07
 @export var hit_return_duration: float = 0.16
@@ -69,6 +71,10 @@ var _attack_timer: float = 0.0
 var _attack_damage_done: bool = false
 var _dagger_templates: Array[Sprite2D] = []
 var _dagger_throw_index: int = 0
+
+## Горение (archer_dot): dhp/сек, без лимита времени, без отброса.
+var _burning: bool = false
+var _burn_dhp_per_sec: float = 0.0
 
 var _current_speed: float = 0.0
 var _speed_tween: Tween = null
@@ -146,6 +152,8 @@ func setup(spawn_pos: Vector2, wall_y: float, x_min: float = 35.0, x_max: float 
 	_attack_damage_done = false
 	_freeze_left = 0.0
 	_slow_left = 0.0
+	_burning = false
+	_burn_dhp_per_sec = 0.0
 	_time = randf() * TAU
 
 	_current_speed = move_speed
@@ -168,6 +176,11 @@ func _process(delta: float) -> void:
 	if not _alive:
 		return
 
+	# Горение тикает всегда (и у стены, и в freeze), без knockback.
+	_process_burn(delta)
+	if not _alive or _dying:
+		return
+
 	if _attacking:
 		_process_wall_attack(delta)
 		return
@@ -178,10 +191,9 @@ func _process(delta: float) -> void:
 			_freeze_left = 0.0
 			if _slow_left > 0.0:
 				_current_speed = move_speed * 0.5
-				modulate = Color(1.0, 0.75, 0.4, modulate.a)
 			else:
 				_current_speed = move_speed
-				modulate = Color(1, 1, 1, modulate.a)
+			_refresh_status_modulate()
 			_update_spine_animation()
 		# Полный стоп: не двигаем Y и не крутим зигзаг по X
 		_apply_position()
@@ -192,7 +204,7 @@ func _process(delta: float) -> void:
 		if _slow_left <= 0.0:
 			_slow_left = 0.0
 			_current_speed = move_speed
-			modulate = Color(1, 1, 1, modulate.a)
+			_refresh_status_modulate()
 			_update_spine_animation()
 
 	_time += delta
@@ -216,7 +228,10 @@ func hit(direction: Vector2, amount: float) -> void:
 	if direction.length_squared() < 0.0001:
 		return
 
-	var impulse := direction.normalized() * amount * hit_distance_per_damage
+	# knockback = damage * hit_distance_per_damage * sqrt(ref_hp / max_hp)
+	# Гоблин (30): scale=1 → стрела L1 ≈ 12 px. Толще моб → меньше отброс.
+	var hp_scale := sqrt(knockback_ref_hp / maxf(max_hp, 1.0))
+	var impulse := direction.normalized() * amount * hit_distance_per_damage * hp_scale
 
 	if _hit_tween and _hit_tween.is_running():
 		_hit_tween.kill()
@@ -277,7 +292,20 @@ func hit(direction: Vector2, amount: float) -> void:
 	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
-## Заморозка (маг): на duration сек скорость 0.
+## Приоритет tint: freeze > burn > slow > normal. Горение не сбрасывается другими статусами.
+func _refresh_status_modulate() -> void:
+	var a := modulate.a
+	if _freeze_left > 0.0:
+		modulate = Color(0.55, 0.85, 1.0, a)
+	elif _burning and _burn_dhp_per_sec > 0.0:
+		modulate = Color(1.0, 0.55, 0.35, a)
+	elif _slow_left > 0.0:
+		modulate = Color(1.0, 0.75, 0.4, a)
+	else:
+		modulate = Color(1, 1, 1, a)
+
+
+## Заморозка (маг): на duration сек скорость 0. Не снимает горение.
 func apply_freeze(duration: float) -> void:
 	if not _alive or _dying or duration <= 0.0:
 		return
@@ -286,7 +314,7 @@ func apply_freeze(duration: float) -> void:
 		_speed_tween.kill()
 	_speed_tween = null
 	_current_speed = 0.0
-	modulate = Color(0.55, 0.85, 1.0, modulate.a)
+	_refresh_status_modulate()
 	_update_spine_animation()
 
 
@@ -298,12 +326,34 @@ func apply_slow(duration: float) -> void:
 	if _speed_tween and _speed_tween.is_running():
 		_speed_tween.kill()
 	_speed_tween = null
-	# Freeze сильнее slow
+	# Freeze сильнее slow по скорости
 	if _freeze_left > 0.0:
+		_refresh_status_modulate()
 		return
 	_current_speed = move_speed * 0.5
-	modulate = Color(1.0, 0.75, 0.4, modulate.a)
+	_refresh_status_modulate()
 	_update_spine_animation()
+
+
+## Горящие стрелы: урон по HP каждую секунду (без отброса), пока моб жив.
+## Повторный хит берёт max(dhp_per_sec). Не снимается freeze/slow.
+func apply_burn(dhp_per_sec: float) -> void:
+	if not _alive or _dying or dhp_per_sec <= 0.0:
+		return
+	_burning = true
+	_burn_dhp_per_sec = maxf(_burn_dhp_per_sec, dhp_per_sec)
+	_refresh_status_modulate()
+
+
+func _process_burn(delta: float) -> void:
+	if not _burning or _burn_dhp_per_sec <= 0.0:
+		return
+	if not _alive or _dying:
+		return
+	# Плавный урон: dhp_per_sec * delta (без тик-интервала)
+	hp -= _burn_dhp_per_sec * delta
+	if hp <= 0.0:
+		_start_die()
 
 
 
@@ -381,12 +431,12 @@ func _begin_wall_attack() -> void:
 
 
 func _process_wall_attack(delta: float) -> void:
-	# Freeze ставит атаку на паузу
+	# Freeze ставит атаку на паузу (горение не сбрасываем)
 	if _freeze_left > 0.0:
 		_freeze_left -= delta
 		if _freeze_left <= 0.0:
 			_freeze_left = 0.0
-			modulate = Color(1, 1, 1, modulate.a)
+			_refresh_status_modulate()
 		_apply_position()
 		return
 

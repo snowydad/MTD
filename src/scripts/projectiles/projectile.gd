@@ -1,8 +1,10 @@
-
 extends Node2D
 
 const Z_DECOR := 10
 const Z_PROJECTILE := 25
+
+## Стрела: полёт по дуге. Попадание → удаление.
+## Промах → торчит в земле, потом исчезает.
 
 @export_group("Flight")
 @export var max_speed: float = 650.0
@@ -11,6 +13,7 @@ const Z_PROJECTILE := 25
 @export var arc_height: float = 80.0
 @export var arc_dist_factor: float = 0.12
 @export var lead_factor: float = 0.2
+## Разброс прицела при accuracy=1 (px). Реальный = max_miss / accuracy.
 @export var max_miss_px: float = 55.0
 
 @export_group("Visual")
@@ -20,17 +23,20 @@ const Z_PROJECTILE := 25
 @export var hit_radius: float = 42.0
 
 @export_group("Stuck")
+## Сколько секунд торчит в земле после промаха.
 @export var stuck_lifetime: float = 4.0
+## Случайный доп. наклон при посадке (радианы).
 @export var stuck_tilt_max: float = 0.35
+## Провал в «землю» по Y (px вниз).
 @export var stuck_embed_y: float = 12.0
 
 var dhp: float = 0.0
 var mhp: float = 0.0
 var amp: float = 0.0
 var accuracy: float = 1.0
-var burn_dps: float = 0.0
-
 var _is_crit: bool = false
+## Горящие стрелы (archer_dot): dhp/сек, без лимита времени.
+var _burn_dhp_per_sec: float = 0.0
 var _flying: bool = true
 var _stuck: bool = false
 var _target: Enemy = null
@@ -56,8 +62,7 @@ func launch(
 	acc: float = 1.0,
 	_flight_time: float = -1.0,
 	_legacy_arg: float = 0.0,
-	p_is_crit: bool = false,
-	p_burn_dps: float = 0.0
+	p_is_crit: bool = false
 ) -> void:
 	global_position = from_global
 	_from = from_global
@@ -67,14 +72,13 @@ func launch(
 	amp = p_amp
 	accuracy = maxf(acc, 0.05)
 	_is_crit = p_is_crit
-	burn_dps = maxf(p_burn_dps, 0.0)
+	_burn_dhp_per_sec = 0.0
 	_target = target
 	_flying = true
 	_stuck = false
 	_elapsed = 0.0
 	_stuck_timer = 0.0
 	z_index = Z_PROJECTILE
-
 	if sprite:
 		_base_scale = sprite.scale
 		sprite.modulate = Color(1, 1, 1, 1)
@@ -108,6 +112,7 @@ func _compute_aim(from: Vector2, target: Enemy, flight_t: float) -> Vector2:
 	var lead_spd: float = target.get_lead_speed() if target.has_method("get_lead_speed") else target.move_speed
 	p.y += lead_spd * flight_t * lead_factor
 
+	# Разброс: miss = max_miss / accuracy² (буст точности заметно сужает конус)
 	var miss := max_miss_px / (accuracy * accuracy)
 	p.x += randf_range(-miss, miss)
 	p.y += randf_range(-miss * 0.35, miss * 0.35)
@@ -167,18 +172,30 @@ func _stick_in_ground() -> void:
 	_flying = false
 	_stuck = true
 	_stuck_timer = stuck_lifetime
+	# Чуть втыкаем в землю
 	global_position.y += stuck_embed_y
+	# Лёгкий случайный наклон «воткнулась»
 	rotation += randf_range(-stuck_tilt_max, stuck_tilt_max)
-
 	if sprite:
 		sprite.scale = _base_scale
 		sprite.modulate.a = 1.0
-
+	# Выше фона (Background z=0), ниже UI; -1 прятало стрелу под bg
 	z_index = Z_DECOR
 
 
 func _update_rotation(dir: Vector2) -> void:
 	rotation = dir.angle() + PI * 0.5
+
+
+## Горение со стрелы (после launch). 0 → без DOT. Длительность неограничена.
+func set_burn(dhp_per_sec: float) -> void:
+	_burn_dhp_per_sec = maxf(dhp_per_sec, 0.0)
+
+
+func _apply_hit(enemy: Enemy) -> void:
+	enemy.take_damage(dhp, mhp, amp, _last_dir, _is_crit)
+	if _burn_dhp_per_sec > 0.0 and enemy.has_method("apply_burn"):
+		enemy.apply_burn(_burn_dhp_per_sec)
 
 
 func _try_hit() -> bool:
@@ -192,27 +209,11 @@ func _try_hit() -> bool:
 		var e := node as Enemy
 		if e == null or not e._alive:
 			continue
-
 		if global_position.distance_to(e.global_position) <= hit_radius:
 			_apply_hit(e)
 			_remove()
 			return true
-
 	return false
-
-
-func _apply_hit(enemy: Enemy) -> void:
-	if not is_instance_valid(enemy) or not enemy._alive:
-		return
-
-	# Сначала обычный урон по штатным правилам.
-	enemy.take_damage(dhp, mhp, amp, _last_dir, _is_crit)
-
-	# Не накладываем горение на уже погибшего врага.
-	if not enemy._alive or burn_dps <= 0.0:
-		return
-
-	enemy.apply_burn(burn_dps)
 
 
 func _remove() -> void:
